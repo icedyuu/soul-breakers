@@ -238,6 +238,18 @@ const Sound = (() => {
     springClick(v = 1) { osc('square', 2200, 1700, 0.015, 0.14 * v); noise(0.025, 0.4 * v, 'bandpass', 3200, 2400, 4); osc('sine', 600, 500, 0.08, 0.05 * v, 0.01); },
     springSnap(v = 1) { noise(0.06, 0.8 * v, 'bandpass', 2600, 1400, 2); osc('square', 1600, 200, 0.12, 0.12 * v); osc('sine', 90, 30, 0.6, 0.5 * v, 0.02, 0.5); },
     whisper(v = 1) { noise(1.1, 0.07 * v, 'bandpass', 2400, 3400, 3, 0, 0.8); noise(0.9, 0.05 * v, 'bandpass', 1300, 900, 4, 0.2, 0.8); osc('sine', 660, 640, 1.0, 0.012 * v, 0.1, 0.8); },
+    // HAUNTED FOUR rare ult (THE FORGOTTEN ONE): the music drops out, a static zap, silence → the scare + a deep mechanical hit → a low drone
+    gfCut(v = 1) {
+      if (musG && ac) { const t = ac.currentTime, g0 = musG.gain.value || 1, G = musG.gain; G.cancelScheduledValues(t); G.setValueAtTime(g0, t); G.linearRampToValueAtTime(0.0001, t + 0.04); G.setValueAtTime(0.0001, t + 2.6); G.linearRampToValueAtTime(g0, t + 3.6); }
+      noise(0.09, 0.35 * v, 'highpass', 3000, 7000, 1); osc('square', 3000, 80, 0.08, 0.06 * v);
+    },
+    gfScare(v = 1) {
+      noise(0.85, 0.75 * v, 'bandpass', 2600, 900, 0.6, 0, 0.6);
+      osc('sawtooth', 1900, 520, 0.8, 0.09 * v, 0, 0.6); osc('sawtooth', 2010, 470, 0.8, 0.08 * v, 0.005, 0.6); osc('square', 1260, 330, 0.7, 0.05 * v, 0.01, 0.6);
+      osc('sawtooth', 233, 110, 0.9, 0.08 * v, 0, 0.6); noise(0.12, 0.6 * v, 'highpass', 4000, 8000, 1);
+    },
+    gfImpact(v = 1) { osc('sine', 72, 22, 1.2, 0.75 * v, 0, 0.5); osc('square', 48, 30, 0.5, 0.08 * v); noise(0.5, 0.45 * v, 'lowpass', 900, 80, 0.8, 0, 0.5); osc('triangle', 310, 240, 0.4, 0.05 * v, 0.03); },
+    gfDrone(v = 1) { osc('sine', 44, 41, 2.2, 0.22 * v, 0, 0.8); osc('sawtooth', 46.5, 44, 2.2, 0.035 * v, 0, 0.8); noise(2.0, 0.035 * v, 'bandpass', 700, 420, 3, 0.1, 0.8); osc('sine', 1318, 1296, 1.6, 0.008 * v, 0.3, 0.8); },
     ghostBreath() { noise(0.9, 0.06, 'bandpass', 500, 300, 1.6, 0, 0.7); osc('sine', 110, 92, 0.9, 0.04, 0, 0.8); },
   };
   // extra synth layers that can sit under a sample (AUDIO_FILES.sfx[name].syn)

@@ -424,6 +424,18 @@ const Sound = (() => {
     springClick(v = 1) { osc('square', 2200, 1700, 0.015, 0.14 * v); noise(0.025, 0.4 * v, 'bandpass', 3200, 2400, 4); osc('sine', 600, 500, 0.08, 0.05 * v, 0.01); },
     springSnap(v = 1) { noise(0.06, 0.8 * v, 'bandpass', 2600, 1400, 2); osc('square', 1600, 200, 0.12, 0.12 * v); osc('sine', 90, 30, 0.6, 0.5 * v, 0.02, 0.5); },
     whisper(v = 1) { noise(1.1, 0.07 * v, 'bandpass', 2400, 3400, 3, 0, 0.8); noise(0.9, 0.05 * v, 'bandpass', 1300, 900, 4, 0.2, 0.8); osc('sine', 660, 640, 1.0, 0.012 * v, 0.1, 0.8); },
+    // HAUNTED FOUR rare ult (THE FORGOTTEN ONE): the music drops out, a static zap, silence → the scare + a deep mechanical hit → a low drone
+    gfCut(v = 1) {
+      if (musG && ac) { const t = ac.currentTime, g0 = musG.gain.value || 1, G = musG.gain; G.cancelScheduledValues(t); G.setValueAtTime(g0, t); G.linearRampToValueAtTime(0.0001, t + 0.04); G.setValueAtTime(0.0001, t + 2.6); G.linearRampToValueAtTime(g0, t + 3.6); }
+      noise(0.09, 0.35 * v, 'highpass', 3000, 7000, 1); osc('square', 3000, 80, 0.08, 0.06 * v);
+    },
+    gfScare(v = 1) {
+      noise(0.85, 0.75 * v, 'bandpass', 2600, 900, 0.6, 0, 0.6);
+      osc('sawtooth', 1900, 520, 0.8, 0.09 * v, 0, 0.6); osc('sawtooth', 2010, 470, 0.8, 0.08 * v, 0.005, 0.6); osc('square', 1260, 330, 0.7, 0.05 * v, 0.01, 0.6);
+      osc('sawtooth', 233, 110, 0.9, 0.08 * v, 0, 0.6); noise(0.12, 0.6 * v, 'highpass', 4000, 8000, 1);
+    },
+    gfImpact(v = 1) { osc('sine', 72, 22, 1.2, 0.75 * v, 0, 0.5); osc('square', 48, 30, 0.5, 0.08 * v); noise(0.5, 0.45 * v, 'lowpass', 900, 80, 0.8, 0, 0.5); osc('triangle', 310, 240, 0.4, 0.05 * v, 0.03); },
+    gfDrone(v = 1) { osc('sine', 44, 41, 2.2, 0.22 * v, 0, 0.8); osc('sawtooth', 46.5, 44, 2.2, 0.035 * v, 0, 0.8); noise(2.0, 0.035 * v, 'bandpass', 700, 420, 3, 0.1, 0.8); osc('sine', 1318, 1296, 1.6, 0.008 * v, 0.3, 0.8); },
     ghostBreath() { noise(0.9, 0.06, 'bandpass', 500, 300, 1.6, 0, 0.7); osc('sine', 110, 92, 0.9, 0.04, 0, 0.8); },
   };
   // extra synth layers that can sit under a sample (AUDIO_FILES.sfx[name].syn)
@@ -16281,11 +16293,19 @@ HF_FOX.moves = Object.assign(baseNormals({ dmg: 0.92, spd: -1, rng: 1.0 }), {
 
 // ===================================== shared: ultimate, roll, ticks, look =====================================
 const HF_ULT = {
-  name: 'THE GOLDEN SPRINGLOCK', jp: '黄金のスプリングロック', desc: 'Ultimate (shared by all four). The animatronic freezes, its eyes glow, it vanishes into the dark. Four ghost children appear around the foe and push them into an empty golden rabbit suit — the springlocks click... click... SNAP. The suit kneels, and the animatronic comes back. THEY ALWAYS COME BACK.', ult: 1, lvl: 6, cost: 100,
+  name: 'THE GOLDEN SPRINGLOCK', jp: '黄金のスプリングロック', desc: 'Ultimate (shared by all four). The animatronic freezes, its eyes glow, it vanishes into the dark. Four ghost children appear around the foe and push them into an empty golden rabbit suit — the springlocks click... click... SNAP. The suit kneels, and the animatronic comes back. THEY ALWAYS COME BACK. (Very rarely, something else answers instead…)', ult: 1, lvl: 6, cost: 100,
   poses: ['twitch', 'push'], st: 12, act: 12, rec: 36, dmg: 20, hs: 40, bs: 20, kb: 1, hb: { x: -10, y: -230, w: 230, h: 230 }, invuln: [0, 18], str: 3, sfx: 'staticHum',
   tick(F, f) { F.hfGlow = true; if (f === 10) Sound.play('springClick'); },
-  onHit(F, D) { BT.startCine(F, D, CINE.hfGolden, { zoom: 1.3 }); return true; },
+  onHit(F, D) {   // rolled once per landed ult; Math.random is the seeded NetRng online / in replays → same outcome on both peers
+    const rare = hfRareRoll(); F.hfUltHp0 = D.hp + (D.lastDmg || 0);
+    BT.startCine(F, D, rare ? CINE.hfForgotten : CINE.hfGolden, { zoom: 1.3 }); return true;
+  },
 };
+// RARE OUTCOME: THE FORGOTTEN ONE (04_zzzz9l): 1 in 33 ults are a giant golden bear jumpscare instead of the springlock.
+// HF_RARE_FORCE (tests): true / false forces the outcome.
+const HF_RARE = 0.03;
+let HF_RARE_FORCE = null;
+function hfRareRoll() { const r = Math.random(); return HF_RARE_FORCE !== null ? !!HF_RARE_FORCE : r < HF_RARE; }
 for (const f of Object.values(HF_FORMS)) f.moves.ult = { ...HF_ULT, poses: [...HF_ULT.poses] };
 HAUNTED.moves = HF_BEAR.moves;   // menus (move list from the select screen) show Barnaby's set; the battle always uses the rolled form
 
@@ -16788,6 +16808,140 @@ function hfGoldenFg(g, c) {
     for (let i = 0; i < 6; i++) { const h0 = hfHash(T * 7 + i * 131); if (h0 > c.glitch) continue; const y = hfHash(T * 13 + i) * H, hh = 4 + hfHash(T + i * 7) * 22; g.globalAlpha = 0.25 * c.glitch; g.fillStyle = i % 2 ? '#2affe0' : '#ffd860'; g.fillRect(0, y, W, hh); }
     g.restore();
     g.save(); g.globalAlpha = 0.12 * c.glitch; g.fillStyle = '#000'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1); g.restore();   // scanlines
+  }
+}
+
+// ============================ RARE OUTCOME: THE FORGOTTEN ONE (3 % of landed ults) ============================
+// The ult starts exactly like the springlock (eyes glow, slump) but is cut off before the ghost children: a static zap,
+// the music drops out, black → a GIANT worn golden bear face fills the screen (an ORIGINAL design: no hat, a torn right
+// ear, a stitched seam, hollow black sockets with pin-prick lights, a hanging jaw) with shake, distortion and flicker →
+// cut to black, a low drone → the lights come back. One hit = 50 % of the foe's MAX hp for the whole ult (incl. the
+// first hit), applied once through the normal damage path (defence multipliers still count). Frame-scripted, no RNG.
+const HF_GFT = { cut: 44, scare: 64, flick: [90, 91, 112, 113, 114, 128], fade: 146, drone: 152, back: 176, end: 196 };
+let HF_GF_FACE = null;
+function hfForgottenFace() {   // built once, 900 x 900, deterministic (hash, no RNG)
+  if (HF_GF_FACE) return HF_GF_FACE;
+  return (HF_GF_FACE = mkCanvas(900, 900, g => {
+    const cx = 450, cy = 470, ink = '#1a0f04';
+    const blot = (n, x0, y0, rx, ry, col, a0, a1, s0, s1) => { for (let i = 0; i < n; i++) {
+      const a = hfHash(i * 7 + n) * TAU, d = Math.sqrt(hfHash(i * 13 + n * 3)), x = x0 + Math.cos(a) * rx * d, y = y0 + Math.sin(a) * ry * d;
+      g.globalAlpha = a0 + hfHash(i * 31 + n) * (a1 - a0); g.fillStyle = col; g.beginPath(); g.ellipse(x, y, s0 + hfHash(i * 5) * s1, (s0 + hfHash(i * 11) * s1) * 0.7, hfHash(i) * 3, 0, TAU); g.fill(); } g.globalAlpha = 1; };
+    const ear = (x, y, torn) => {
+      g.fillStyle = '#b8892a'; g.strokeStyle = ink; g.lineWidth = 10; g.beginPath(); g.arc(x, y, 100, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = '#6a4512'; g.beginPath(); g.arc(x + (x < cx ? 10 : -10), y + 12, 56, 0, TAU); g.fill();
+      if (torn) {   // a torn notch with a few stitches
+        g.fillStyle = '#000'; g.beginPath(); g.moveTo(x + 40, y - 96); g.lineTo(x + 14, y - 40); g.lineTo(x + 62, y - 50); g.lineTo(x + 92, y - 44); g.closePath(); g.fill();
+        g.strokeStyle = '#2a1a08'; g.lineWidth = 5; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(x + 18 + i * 22, y - 30 - i * 4); g.lineTo(x + 30 + i * 22, y - 58 - i * 6); g.stroke(); }
+      }
+    };
+    ear(cx - 255, 175, false); ear(cx + 255, 175, true);
+    // head
+    let gr = g.createRadialGradient(cx - 40, cy - 90, 40, cx, cy, 370); gr.addColorStop(0, '#f2c95a'); gr.addColorStop(0.55, '#cf9e34'); gr.addColorStop(1, '#6a4a14');
+    g.fillStyle = gr; g.strokeStyle = ink; g.lineWidth = 14; g.beginPath(); g.ellipse(cx, cy, 345, 330, 0, 0, TAU); g.fill(); g.stroke();
+    g.save(); g.beginPath(); g.ellipse(cx, cy, 338, 323, 0, 0, TAU); g.clip();
+    blot(170, cx, cy, 330, 310, '#3a2406', 0.05, 0.22, 4, 16);     // grime
+    blot(60, cx, cy, 320, 300, '#ffe9a0', 0.05, 0.16, 3, 9);       // worn highlights
+    g.strokeStyle = 'rgba(40,24,6,0.35)'; g.lineWidth = 2;          // scratches
+    for (let i = 0; i < 40; i++) { const x = cx + (hfHash(i * 3 + 1) - 0.5) * 600, y = cy + (hfHash(i * 5 + 2) - 0.5) * 560, l = 14 + hfHash(i * 9) * 40, a = hfHash(i * 17) * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    // shading toward the edges
+    gr = g.createRadialGradient(cx, cy - 30, 200, cx, cy, 360); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(20,10,0,0.55)'); g.fillStyle = gr; g.fillRect(0, 0, 900, 900);
+    g.restore();
+    // the forehead seam
+    g.strokeStyle = '#3a2408'; g.lineWidth = 6; g.beginPath(); g.moveTo(cx + 6, 150); g.quadraticCurveTo(cx - 8, 240, cx + 4, 330); g.stroke();
+    g.lineWidth = 4; for (let i = 0; i < 7; i++) { const y = 162 + i * 25, x = cx + 2 - Math.sin(i * 0.7) * 6; g.beginPath(); g.moveTo(x - 14, y - 6); g.lineTo(x + 14, y + 6); g.stroke(); }
+    // brows / sockets: hollow black, soft-edged, heavy lids drooping over them
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 125, ey = 420;
+      gr = g.createRadialGradient(ex, ey, 30, ex, ey, 112); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.62, 'rgba(0,0,0,0.98)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(ex, ey, 112, 102, 0, 0, TAU); g.fill();
+      g.fillStyle = '#000'; g.beginPath(); g.ellipse(ex, ey + 6, 76, 70, s * 0.08, 0, TAU); g.fill();
+      g.fillStyle = '#a87a22'; g.strokeStyle = ink; g.lineWidth = 8;   // drooping lid plate
+      g.beginPath(); g.ellipse(ex, ey - 44, 88, 50, s * -0.2, Math.PI * 1.04, Math.PI * 1.96); g.quadraticCurveTo(ex, ey - 40 + s * 6, ex - 86, ey - 54); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#3a2408'; g.lineWidth = 14; g.beginPath(); g.arc(ex, ey - 30, 104, Math.PI * 1.12, Math.PI * 1.88); g.stroke();   // brow
+    }
+    // muzzle
+    gr = g.createRadialGradient(cx, 600, 30, cx, 620, 200); gr.addColorStop(0, '#f6dc8e'); gr.addColorStop(1, '#b88c34');
+    g.fillStyle = gr; g.strokeStyle = ink; g.lineWidth = 10; g.beginPath(); g.ellipse(cx, 610, 182, 124, 0, 0, TAU); g.fill(); g.stroke();
+    g.save(); g.beginPath(); g.ellipse(cx, 610, 176, 118, 0, 0, TAU); g.clip(); blot(60, cx, 610, 170, 110, '#4a3008', 0.05, 0.2, 3, 10); g.restore();
+    // nose
+    g.fillStyle = '#2a1404'; g.beginPath(); g.moveTo(cx - 62, 532); g.quadraticCurveTo(cx, 510, cx + 62, 532); g.quadraticCurveTo(cx + 40, 586, cx, 592); g.quadraticCurveTo(cx - 40, 586, cx - 62, 532); g.fill();
+    g.fillStyle = 'rgba(255,240,200,0.25)'; g.beginPath(); g.ellipse(cx - 18, 538, 18, 7, -0.2, 0, TAU); g.fill();
+    // the hanging jaw: dark gap, upper teeth, a lower plate slightly askew
+    g.fillStyle = '#000'; g.beginPath(); g.moveTo(cx - 140, 660); g.quadraticCurveTo(cx, 640, cx + 140, 662); g.quadraticCurveTo(cx + 120, 760, cx, 770); g.quadraticCurveTo(cx - 126, 758, cx - 140, 660); g.fill();
+    g.fillStyle = '#e8dcc0'; g.strokeStyle = '#2a2014'; g.lineWidth = 3;
+    for (let i = 0; i < 8; i++) { const x = cx - 112 + i * 30, y = 656 - Math.sin((i + 0.5) / 8 * Math.PI) * 8; g.fillRect(x, y, 24, 26 - (i % 3) * 3); g.strokeRect(x, y, 24, 26 - (i % 3) * 3); }
+    g.save(); g.translate(cx + 10, 770); g.rotate(0.07);
+    g.fillStyle = '#c29436'; g.strokeStyle = ink; g.lineWidth = 10; g.beginPath(); g.ellipse(0, 22, 150, 52, 0, 0, Math.PI); g.lineTo(-150, 22); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#e8dcc0'; for (let i = 0; i < 6; i++) { g.fillRect(-90 + i * 30, 2, 22, 18); }
+    g.restore();
+    // a crack across the left cheek and a dangling wire at the right jaw hinge
+    g.strokeStyle = '#1a0c02'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx - 300, 540); g.lineTo(cx - 250, 560); g.lineTo(cx - 232, 610); g.lineTo(cx - 196, 630); g.stroke();
+    g.strokeStyle = '#141414'; g.lineWidth = 6; g.beginPath(); g.moveTo(cx + 196, 700); g.bezierCurveTo(cx + 230, 760, cx + 200, 810, cx + 236, 860); g.stroke();
+    g.fillStyle = '#c86a2a'; g.beginPath(); g.arc(cx + 236, 862, 7, 0, TAU); g.fill();
+  }));
+}
+CINE.hfForgotten = function (A, D, f, c) {
+  const G = HF_GFT;
+  if (f < G.cut) {   // identical start to the springlock: nobody can tell yet
+    const r = CINE.hfGolden(A, D, f, c);
+    if (f === 1) { c.maxF = G.end + 10; c.fg = hfForgottenFg; c.over = hfForgottenOver; c.gfA = 0; c.black = 0; c.gfFlick = false; A.hfStats.rare = (A.hfStats.rare || 0) + 1; }
+    return r;
+  }
+  if (f === G.cut) {
+    Sound.play('gfCut'); Sound.play('glitch', 1.4); c.glitch = 1; c.black = 1; A.hidden = true; c.aEyes = 0;
+    FX.darkTarget = 1; FX.shakeIt(4);
+  }
+  if (f > G.cut && f < G.scare) c.glitch = Math.max(0, c.glitch - 0.12);
+  if (f === G.scare) {
+    Sound.play('gfScare'); Sound.play('gfImpact');
+    const dealt = Math.max(0, (A.hfUltHp0 ?? D.hp) - D.hp), want = Math.max(0, 0.5 * D.maxHp - dealt);   // the whole ult = 50 % of MAX hp
+    BT.scriptHit(A, D, want / (A.dmgMult || 1), { str: 4, sfx: 'slam' });
+    D.forcePose = 'hit'; c.gfA = 1; c.gfT = 0; c.glitch = 0.9; FX.shakeIt(26); FX.impactFrame(3); BT.hitstop = Math.max(BT.hitstop, 10);
+  }
+  if (f > G.scare && f < G.fade) { c.gfT++; c.glitch = Math.max(0.18, c.glitch - 0.05); if (f % 9 === 0) FX.shakeIt(5); }
+  c.gfFlick = G.flick.includes(f);
+  if (G.flick.includes(f) && f % 2 === 0) Sound.play('glitch', 0.6);
+  if (f === G.fade) { c.gfA = 0; c.glitch = 0.5; Sound.play('gfImpact', 0.5); D.forcePose = 'down'; }
+  if (f > G.fade) c.glitch = Math.max(0, c.glitch - 0.05);
+  if (f === G.drone) Sound.play('gfDrone');
+  if (f >= G.back) { c.black = Math.max(0, c.black - 0.06); FX.darkTarget = 0.35; }
+  if (f === G.back) {
+    A.hidden = false; A.x = c.ax; A.facing = D.x > A.x ? 1 : -1; A.forcePose = 'slump'; A.hfGlow = false;
+    FX.wtext(A.x, A.y - 250, '✦ RARE ✦  THE FORGOTTEN ONE', { size: 24, color: '#ffd860', stroke: '#1a0a04', life: 70 });
+  }
+  if (f === G.back + 14) A.forcePose = 'stance';
+  if (f >= G.end) { FX.darkTarget = 0; c.black = 0; BT.release(D, (c.dir || A.facing) * 3, -6); return true; }
+};
+function hfForgottenFg(g, c) { if (c.f < HF_GFT.cut) hfGoldenFg(g, c); }
+function hfForgottenOver(g, c) {   // drawn above the HUD: nothing but the dark and the face
+  if (c.f < HF_GFT.cut) return;
+  const T = c.f;
+  if (c.black > 0.01) { g.save(); g.globalAlpha = c.black; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore(); }
+  if (c.gfA > 0 && !c.gfFlick) {
+    const img = hfForgottenFace(), k = Math.min(1, c.gfT / 5);
+    const s = (H * 1.18 / 900) * (0.86 + 0.14 * k + c.gfT * 0.0012);   // pops in, then creeps closer
+    const jx = (hfHash(T * 17) - 0.5) * (c.gfT < 20 ? 26 : 8), jy = (hfHash(T * 29) - 0.5) * (c.gfT < 20 ? 20 : 6);
+    const dw = 900 * s, x0 = W / 2 - dw / 2 + jx, y0 = H / 2 - dw * 0.52 + jy;
+    g.save();
+    const strips = 9, sh = 900 / strips;
+    for (let i = 0; i < strips; i++) {   // horizontal tearing while it is fresh / during glitches
+      const off = hfHash(T * 7 + i * 13) < c.glitch * 0.5 ? (hfHash(T * 3 + i) - 0.5) * 70 * c.glitch : 0;
+      g.drawImage(img, 0, i * sh, 900, sh, x0 + off, y0 + i * sh * s, dw, sh * s + 1);
+    }
+    // a faint pin-prick light deep in each socket
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = '#fff6d8'; g.globalAlpha = 0.65 + 0.35 * Math.sin(T * 0.5);
+    for (const sx of [-125, 125]) { g.beginPath(); g.arc(x0 + (450 + sx) * s, y0 + 432 * s, 4.5 * s * 2, 0, TAU); g.fill(); }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    // a cold red/gold tint + vignette
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.85)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    if (c.gfT < 6) { g.globalAlpha = 0.5 * (1 - c.gfT / 6); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    g.restore();
+  }
+  if (c.glitch > 0.02) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) { if (hfHash(T * 7 + i * 131) > c.glitch) continue; const y = hfHash(T * 13 + i) * H, hh = 3 + hfHash(T + i * 7) * 20; g.globalAlpha = 0.22 * c.glitch; g.fillStyle = i % 2 ? '#ff2a3a' : '#ffd860'; g.fillRect(0, y, W, hh); }
+    g.restore();
+    g.save(); g.globalAlpha = 0.16 * c.glitch; g.fillStyle = '#000'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); g.restore();
   }
 }
 
@@ -18932,6 +19086,7 @@ class Battle {
   draw(g) {
     if (Settings.pixel) this.drawWorldPixel(g); else this.drawWorldVector(g);
     drawHUD(g, this);
+    if (this.cine && this.cine.over) this.cine.over(g, this.cine);   // full-screen cine layer above the HUD (e.g. Haunted Four's rare jumpscare)
     if (this.freeze) drawCutIn(g, this.freeze);
     if (this.quote && this.quote.t > 20) drawQuote(g, this);
     if (this.dialog) speechBox(g, W / 2 - 330, this.cine ? 116 : 480, 660, this.dialog.F.ch.name, this.dialog.F.ch.titleJp, this.dialog.text, this.dialog.F.colors.accent, Math.min(1, this.dialog.t / 8, (this.dialog.dur - this.dialog.t) / 10));
