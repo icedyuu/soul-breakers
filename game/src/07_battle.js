@@ -530,6 +530,7 @@ class Battle {
   draw(g) {
     if (Settings.pixel) this.drawWorldPixel(g); else this.drawWorldVector(g);
     drawHUD(g, this);
+    if (this.cine && this.cine.over) this.cine.over(g, this.cine);   // full-screen cine layer above the HUD (e.g. Haunted Four's rare jumpscare)
     if (this.freeze) drawCutIn(g, this.freeze);
     if (this.quote && this.quote.t > 20) drawQuote(g, this);
     if (this.dialog) speechBox(g, W / 2 - 330, this.cine ? 116 : 480, 660, this.dialog.F.ch.name, this.dialog.F.ch.titleJp, this.dialog.text, this.dialog.F.colors.accent, Math.min(1, this.dialog.t / 8, (this.dialog.dur - this.dialog.t) / 10));

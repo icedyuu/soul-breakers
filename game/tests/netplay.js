@@ -54,6 +54,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await Bp.evaluate(() => { const d = NetBattle.prototype.draw; let n = 0; NetBattle.prototype.draw = function (g) { if (++n % 3 === 0) d.call(this, g); }; });
   // SB_DESYNC=1: corrupt the guest's state once to exercise the soft resync
   if (process.env.SB_DESYNC) await Bp.evaluate(() => { const st = NetBattle.prototype.netStep; NetBattle.prototype.netStep = function () { if (this.simF === 700 && Net.match === 1) { this.p1.x += 60; this.p2.hp -= 50; if (this.team && this.tryTag) { this.team[0].cd = 0; this.p1.setState('idle'); this.tryTag(0); } }   /* tag mode: the guest alone tags P1 out */ st.call(this); }; });
+  if (process.env.SB_HF_RARE) for (const P of [A, Bp]) await P.evaluate(() => { HF_RARE_FORCE = true; });   // Haunted Four: every landed ult is the rare one (both peers)
   if (process.env.SB_STAGE) await A.evaluate(st => { const o = netStartMatch; window.netStartMatch = (cfg, m) => { if (cfg.stage !== st) { cfg.stage = st; } o(cfg, m); }; }, +process.env.SB_STAGE);
   // the host plays a local CPU match first so its global state differs from the guest's
   await A.evaluate(() => { const b = new Battle({ mode: 'versus', p1: 3, p2: 7, stage: 1, cpu: { level: 1 } }); for (let i = 0; i < 900; i++) b.update(); go(new TitleScene()); });
@@ -91,6 +92,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const results = [];
   // a third page SPECTATES (joins with the room code mid-match 1) and plays the live stream
   const S = await mk('spec');
+  if (process.env.SB_HF_RARE) await S.evaluate(() => { HF_RARE_FORCE = true; });
   await S.evaluate(() => { window.SLOG = {}; const st = ReplayBattle.prototype.step; ReplayBattle.prototype.step = function () { st.call(this); SLOG[this.R.m] = { bad: this.bad, k: this.k, wins: this.wins.join('-'), ended: this.ended, live: !!this.o.live }; }; });
   let specJoined = false, specShot = false; fs.mkdirSync(path.resolve(__dirname, '../shots_replay'), { recursive: true });
   for (let m = 1; m <= MATCHES; m++) {

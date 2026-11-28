@@ -688,11 +688,19 @@ HF_FOX.moves = Object.assign(baseNormals({ dmg: 0.92, spd: -1, rng: 1.0 }), {
 
 // ===================================== shared: ultimate, roll, ticks, look =====================================
 const HF_ULT = {
-  name: 'THE GOLDEN SPRINGLOCK', jp: '黄金のスプリングロック', desc: 'Ultimate (shared by all four). The animatronic freezes, its eyes glow, it vanishes into the dark. Four ghost children appear around the foe and push them into an empty golden rabbit suit — the springlocks click... click... SNAP. The suit kneels, and the animatronic comes back. THEY ALWAYS COME BACK.', ult: 1, lvl: 6, cost: 100,
+  name: 'THE GOLDEN SPRINGLOCK', jp: '黄金のスプリングロック', desc: 'Ultimate (shared by all four). The animatronic freezes, its eyes glow, it vanishes into the dark. Four ghost children appear around the foe and push them into an empty golden rabbit suit — the springlocks click... click... SNAP. The suit kneels, and the animatronic comes back. THEY ALWAYS COME BACK. (Very rarely, something else answers instead…)', ult: 1, lvl: 6, cost: 100,
   poses: ['twitch', 'push'], st: 12, act: 12, rec: 36, dmg: 20, hs: 40, bs: 20, kb: 1, hb: { x: -10, y: -230, w: 230, h: 230 }, invuln: [0, 18], str: 3, sfx: 'staticHum',
   tick(F, f) { F.hfGlow = true; if (f === 10) Sound.play('springClick'); },
-  onHit(F, D) { BT.startCine(F, D, CINE.hfGolden, { zoom: 1.3 }); return true; },
+  onHit(F, D) {   // rolled once per landed ult; Math.random is the seeded NetRng online / in replays → same outcome on both peers
+    const rare = hfRareRoll(); F.hfUltHp0 = D.hp + (D.lastDmg || 0);
+    BT.startCine(F, D, rare ? CINE.hfForgotten : CINE.hfGolden, { zoom: 1.3 }); return true;
+  },
 };
+// RARE OUTCOME: THE FORGOTTEN ONE (04_zzzz9l): 1 in 33 ults are a giant golden bear jumpscare instead of the springlock.
+// HF_RARE_FORCE (tests): true / false forces the outcome.
+const HF_RARE = 0.03;
+let HF_RARE_FORCE = null;
+function hfRareRoll() { const r = Math.random(); return HF_RARE_FORCE !== null ? !!HF_RARE_FORCE : r < HF_RARE; }
 for (const f of Object.values(HF_FORMS)) f.moves.ult = { ...HF_ULT, poses: [...HF_ULT.poses] };
 HAUNTED.moves = HF_BEAR.moves;   // menus (move list from the select screen) show Barnaby's set; the battle always uses the rolled form
 
