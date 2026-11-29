@@ -15,6 +15,7 @@ const TITLE_TOP = {
   kanae: ['THORN QUEEN', '棘の女王'], tokine: ['NIGHTMARE OF TIME', '時の悪夢'], aimi: ['FOREVER YOURS', '永遠にあなたのもの'],
   hachi: ['EIGHT FEET OF DREAD', '八尺の恐怖'], kuchi: ['AM I PRETTY?', '私、きれい？'], jackpot: ['THE HOUSE ALWAYS WINS', '胴元は必ず勝つ'],
   haze: ['ZERO VISIBILITY', '視界ゼロ'], teke: ['THE LAST TRAIN', '最終電車'], haunted: ['THEY ALWAYS COME BACK', '彼らは必ず戻る'],
+  sayo: ['NO REGRETS, ONLY INK', '後悔なき墨'],
 };
 function masteryTitle(ch, lv) { lv = clamp(lv | 0, 1, 10); return lv >= 10 ? (TITLE_TOP[ch.id] || ['SOUL BREAKER', '魂砕き']) : TITLE_GEN[lv - 1]; }
 
@@ -272,6 +273,12 @@ cosAdd('teke', { c: '#ff2a3a', c2: '#e4e2ea', pt: 'ember', snd: 'teke' }, P => (
     mk('LAST STOP', '終点', TPL.poses(P, ['still', ['look', F => CFX.snd('crossing')], ['turn', F => { CFX.snd('teke'); CFX.flash('#ff2a3a', 0.15); }], 'stance'], null, { step: 36 }), { line: 'Is this your stop...?' })],
   w: [mk('MY LEGS...', '私の脚…', TPL.poses(P, ['look', ['tilt', F => CFX.snd('teke')], 'tilt'], null, { step: 40 }), { line: 'Have you seen... my legs?' }),
     mk('LAST TRAIN', '最終電車', TPL.poses(P, ['reap_w', ['reap', F => { CFX.burst(F, P.c, 18, 10, 60); CFX.snd('sickle'); }], 'victory'], null, { step: 30 }), { loop: [ambient('ember', P.c, 14, 60, 220, 2)] })],
+}));
+cosAdd('sayo', { c: '#ff8ac8', c2: '#e0213c', pt: 'petal', snd: 'syBuzz' }, P => ({
+  i: [mk('OPEN FOR BUSINESS', '営業中', TPL.poses(P, ['hood', ['hood', F => CFX.snd('syBuzz')], ['stance', F => { CFX.burst(F, P.c2, 14, 8, 150, 'petal'); CFX.snd('syInk'); }], 'stance'], null, { step: 30 }), { line: 'Hold still. I don\'t make mistakes.' }),
+    mk('FLASH TRANSFER', '転写', TPL.warp(P, 'dissolve', 'stance', { snd: 'syInk', mid2: 'draw' }), { line: 'Pick a design. Any design.' })],
+  w: [mk('PEACE', 'ピース', TPL.poses(P, ['draw', ['peace', F => { CFX.ring(F, P.c, 160, 110, 26, 4); CFX.snd('syChime'); }], 'peace'], null, { step: 34 }), { line: 'No regrets. Only ink.' }),
+    mk('FRESH INK', '新しい墨', TPL.poses(P, ['draw2', ['draw', F => CFX.snd('syBuzz')], ['peace', F => { CFX.burst(F, P.c, 18, 10, 160, 'petal'); CFX.snd('syBloom'); }]], null, { step: 30 }), { loop: [ambient('petal', P.c2, 14, 40, 220, 3)] })],
 }));
 cosAdd('haunted', { c: '#ffc24a', c2: '#ff3a3a', pt: 'spark', snd: 'servo' }, P => ({
   i: [mk('AFTER HOURS', '閉店後', TPL.poses(P, ['slump', ['twitch', F => { CFX.snd('creak'); }], ['intro', F => CFX.snd('servo')], 'stance'], null, { step: 34 }), { line: '...the show starts at midnight.' }),

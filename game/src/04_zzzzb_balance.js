@@ -16,6 +16,7 @@ const BALANCE = {
   jackpot: { dmg: 1.08, hp: 1020 },
   haze:    { dmg: 1.25, hp: 1050 },
   teke:    { dmg: 0.84, hp: 900 },
+  sayo:    { dmg: 1.0, hp: 1000 },
   // HAUNTED FOUR: one entry per rolled form (key haunted_<form>)
   haunted_bear:    { dmg: 1.0, hp: 1000 },
   haunted_rabbit:  { dmg: 0.94, hp: 1080 },

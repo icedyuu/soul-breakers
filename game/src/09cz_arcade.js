@@ -382,6 +382,10 @@ const ARC = {
     },
     front(g, sk, p, c, R) { cosDrape(g, sk, c, R, c.kc, c.kl, c.kt); },
   },
+  // Sayo: OFF DUTY — her oversized black-and-white striped hoodie (alt outfit from the design sheet) + a pink bow clip
+  sayo: { n: 'OFF DUTY', jp: '休日', pal: { alt: 1, top: '#e8e6ec', jacket: '#e8e6ec', jacket2: '#141216', uarm: '#e8e6ec', farm: '#e8e6ec', cuff: '#141216', kp: '#ff8ac8' },
+    head(g, r, c, R) { if (R.mono) return; syBow(g, 0.86 * r, -0.86 * r, 0.2 * r, c.kp, 0.3); },
+  },
 };
 
 // ---------------- registration: slot 5 for every fighter ----------------
