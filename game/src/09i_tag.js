@@ -22,6 +22,7 @@ function tagClearMarks(O) {
   for (const k of zero) if (O[k]) O[k] = 0;
   for (const k of ['bleedBy', 'markBy', 'hlwMarkBy', 'sealBy', 'kanPactBy', 'hachiBy', 'sealK', 'sealK2', 'chainPull']) if (O[k]) O[k] = null;
   if (O.hachiHid) { O.hachiHid = false; O.hidden = false; }
+  if (O.syMarks) O.syMarks = [];   // Sayo's tattoo marks
   if (O.state !== 'grabbed' && O.state !== 'cine') O.forcePose = null;
 }
 function tagTeamRatio(bt, i) {

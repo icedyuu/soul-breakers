@@ -193,6 +193,18 @@ const Sound = (() => {
     breath() { noise(0.7, 0.07, 'bandpass', 900, 600, 1.4, 0, 0.4); noise(0.6, 0.05, 'bandpass', 700, 1000, 1.4, 0.8, 0.4); },
     maskOff() { noise(0.28, 0.22, 'bandpass', 2400, 1200, 0.9); osc('sine', 300, 120, 0.4, 0.05, 0.2, 0.6); },
     kuchiVanish() { osc('sine', 700, 70, 0.26, 0.1, 0, 0.6); noise(0.22, 0.24, 'bandpass', 3000, 600, 1, 0, 0.5); },
+    // SAYO (living ink artist): tattoo machine buzz, ink splash, companion chime, cat spirit mew (cute, a little uncanny),
+    // rainbow shimmer, star pops, tattoo mark tick, mark detonation, spider-lily roots + bloom
+    syBuzz(v = 1) { for (let i = 0; i < 9; i++) osc('square', 118 + (i % 2) * 6, 112, 0.028, 0.035 * v, i * 0.034); osc('sawtooth', 236, 230, 0.3, 0.018 * v); noise(0.3, 0.03 * v, 'bandpass', 2400, 2200, 3); },
+    syInk(v = 1) { noise(0.22, 0.24 * v, 'lowpass', 1600, 260, 1.2); osc('sine', 300, 90, 0.16, 0.12 * v); for (let i = 0; i < 3; i++) osc('sine', 700 + i * 260, 300 + i * 90, 0.05, 0.05 * v, 0.04 + i * 0.05); },
+    syChime(v = 1) { [1047, 1319, 1568, 2093].forEach((f, i) => osc('triangle', f, f, 0.35, 0.05 * v, i * 0.06, 0.7)); osc('sine', 3136, 3136, 0.5, 0.025 * v, 0.24, 0.8); },
+    syMew(v = 1) { osc('sine', 820, 1320, 0.12, 0.09 * v); osc('sine', 1320, 700, 0.22, 0.08 * v, 0.12); osc('sine', 1335, 690, 0.22, 0.03 * v, 0.125); osc('triangle', 2600, 2500, 0.08, 0.02 * v, 0.02, 0.6); },
+    syRainbow(v = 1) { for (let i = 0; i < 7; i++) osc('triangle', 660 * Math.pow(1.122, i), 680 * Math.pow(1.122, i), 0.14, 0.045 * v, i * 0.04, 0.7); noise(0.4, 0.05 * v, 'highpass', 6000, 9000, 1, 0, 0.6); },
+    syStars(v = 1) { for (let i = 0; i < 4; i++) { osc('sine', 1760 + i * 330, 2400 + i * 300, 0.07, 0.05 * v, i * 0.07, 0.6); noise(0.05, 0.08 * v, 'highpass', 5000, 7000, 1, i * 0.07); } },
+    syMark(v = 1) { osc('sine', 1568, 2093, 0.06, 0.06 * v, 0, 0.5); osc('triangle', 2637, 2637, 0.12, 0.03 * v, 0.05, 0.6); },
+    syDet(v = 1) { noise(0.25, 0.3 * v, 'lowpass', 1800, 140, 1); osc('sine', 160, 50, 0.22, 0.25 * v); osc('triangle', 1200, 1600, 0.06, 0.04 * v, 0.03); },
+    syRoot(v = 1) { osc('sine', 70, 46, 0.6, 0.3 * v, 0, 0.6); noise(0.6, 0.12 * v, 'bandpass', 320, 140, 2.5, 0, 0.5); for (let i = 0; i < 4; i++) osc('sawtooth', 90 + i * 9, 70, 0.06, 0.025 * v, 0.08 + i * 0.1); },
+    syBloom(v = 1) { osc('sine', 58, 32, 0.9, 0.5 * v, 0, 0.7); noise(0.7, 0.3 * v, 'lowpass', 1200, 90, 0.8, 0, 0.7); noise(0.5, 0.08 * v, 'bandpass', 2400, 900, 2, 0.05, 0.7); osc('triangle', 523, 784, 0.5, 0.03 * v, 0.1, 0.9); },
     // HAZE (smoke dealer): inhale, exhale, bong bubbles, vape hiss, smoke poof, smoke boom, lighter flick, cough, fog roll
     inhale() { noise(0.55, 0.09, 'bandpass', 700, 1500, 1.2, 0, 0.3); noise(0.4, 0.04, 'highpass', 3000, 5000, 1, 0.1); },
     exhale(v = 1) { noise(0.8, 0.12 * v, 'bandpass', 1400, 400, 0.9, 0, 0.4); noise(0.7, 0.05 * v, 'lowpass', 900, 200, 0.7, 0.05, 0.5); },
@@ -272,7 +284,7 @@ const Sound = (() => {
   };
   // ultimate start: one shared riser + an element "colour" per fighter
   const ULT_FLAVOR = { kazuma: 'fire', saint: 'holy', sera: 'storm', goro: 'earth', yoru: 'void', frogs: 'water', conductor: 'steel', cardmaster: 'rune', nue: 'beast',
-    borgar: 'earth', buzzu: 'steel', reika: 'blood', yamika: 'void', lunaria: 'holy', honored: 'void', hollow: 'blood', remnant: 'blood', fragment: 'void', kanae: 'steel', tokine: 'time', aimi: 'love', hachi: 'po', kuchi: 'cut', jackpot: 'gold', haze: 'smoke', teke: 'rail', haunted: 'spring' };
+    borgar: 'earth', buzzu: 'steel', reika: 'blood', yamika: 'void', lunaria: 'holy', honored: 'void', hollow: 'blood', remnant: 'blood', fragment: 'void', kanae: 'steel', tokine: 'time', aimi: 'love', hachi: 'po', kuchi: 'cut', jackpot: 'gold', haze: 'smoke', teke: 'rail', haunted: 'spring', sayo: 'ink' };
   S.ultStart = (id) => {
     riser(0.85, 90, 520, 0.12);
     osc('sine', 45, 90, 0.9, 0.35, 0, 0.3);
@@ -294,6 +306,7 @@ const Sound = (() => {
     else if (fl === 'cut') { for (let i = 0; i < 3; i++) { osc('square', 3400, 2700, 0.018, 0.08, 0.5 + i * 0.12); noise(0.04, 0.3, 'highpass', 5200, 8000, 2, 0.5 + i * 0.12); } osc('sine', 62, 38, 0.18, 0.5, 0.2); }
     else if (fl === 'smoke') { S.inhale(); S.exhale(1.2); osc('sine', 52, 40, 1.4, 0.3, 0.5, 0.8); }
     else if (fl === 'spring') { S.musicBox(0.8); S.springClick(0.9); S.staticHum(0.6); osc('sine', 52, 38, 1.4, 0.3, 0.3, 0.8); }
+    else if (fl === 'ink') { S.syBuzz(0.9); S.syInk(0.8); S.syRoot(0.8); S.syChime(0.6); }
     else if (fl === 'rail') { S.crossing(0.8); S.teke(0.8, 0.8); osc('sine', 48, 36, 1.4, 0.3, 0.4, 0.8); }
     else if (fl === 'gold') { S.coin(1.2); [523, 784, 1047, 1568].forEach((f, i) => osc('square', f, f, 0.14, 0.05, 0.5 + i * 0.08)); }
     else if (fl === 'time') { for (let i = 0; i < 6; i++) osc('square', 2100 - i * 120, 1900 - i * 120, 0.02, 0.1, i * 0.12, 0.6); osc('sine', 196, 194, 1.4, 0.18, 0.7, 0.9); }
