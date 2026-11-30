@@ -248,7 +248,13 @@ const VARIANTS = {
     { n: 'MOON', rules: [{ grey: 'only', l: [0.08, 0.3], inv: 1, lm: 0.92 }, { h: [330, 20], hue: 272, s: 0.9 }] },
     { n: 'PASTEL DREAM', glow: '#ff8ac8', rules: [{ grey: 'only', l: [0.08, 0.3], hue: 322, ss: 0.35, lm: 2.3 }, { h: [330, 20], hue: 300, s: 1.1, la: 0.08 }] },
   ],
-  haunted: [   // hue rules that work on all four forms (brown / purple / yellow / red fur)
+tsubaki: [   // black outfit + silver hair (greys), red accents
+    { n: 'BLOOD ORANGE', rules: [{ h: [340, 20], hue: 22, s: 1.2 }] },
+    { n: 'PALE MOON', rules: [{ grey: 'only', l: [0.03, 0.3], inv: 1, lm: 0.9 }, { h: [340, 20], hue: 210, s: 1.1 }] },
+    { n: 'VIOLET HUNT', rules: [{ grey: 'only', l: [0.03, 0.3], hue: 275, ss: 0.4, lm: 1.6 }, { h: [340, 20], hue: 290, s: 1.2 }] },
+    { n: 'CRIMSON QUEEN', glow: '#ff2a3a', rules: [{ grey: 'only', l: [0.03, 0.3], hue: 352, ss: 0.6, lm: 1.5 }, { h: [340, 20], hue: 48, s: 1.3, la: 0.06 }] },
+  ],
+    haunted: [   // hue rules that work on all four forms (brown / purple / yellow / red fur)
     { n: 'WITHERED', rules: [{ h: [0, 360], s: 0.55, lm: 0.82 }] },
     { n: 'NIGHTMARE', rules: [{ grey: 'also', l: [0.03, 0.4], hue: 270, ss: 0.3, lm: 0.7 }, { h: [0, 360], s: 1.15, lm: 0.72 }] },
     { n: 'PHANTOM', rules: [{ h: [0, 360], hue: 172, s: 0.7, lm: 1.15 }] },
