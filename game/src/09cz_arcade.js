@@ -386,6 +386,7 @@ const ARC = {
   sayo: { n: 'OFF DUTY', jp: '休日', pal: { alt: 1, top: '#e8e6ec', jacket: '#e8e6ec', jacket2: '#141216', uarm: '#e8e6ec', farm: '#e8e6ec', cuff: '#141216', kp: '#ff8ac8' },
     head(g, r, c, R) { if (R.mono) return; syBow(g, 0.86 * r, -0.86 * r, 0.2 * r, c.kp, 0.3); },
   },
+  tsubaki: { n: 'SCHOOL NIGHT', jp: '夜の学校', pal: { jacket: '#2a3a5e', top: '#2a3a5e', uarm: '#2a3a5e', farm: '#2a3a5e', tail: '#22304e', tail2: '#3a4a6e', jacket2: '#5a6a8e', shirt: '#e8e8f0', belt: '#ffd84a', cuff: '#ffd84a', clip: '#ffd84a' } },
 };
 
 // ---------------- registration: slot 5 for every fighter ----------------
