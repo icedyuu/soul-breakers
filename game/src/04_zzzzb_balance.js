@@ -17,6 +17,7 @@ const BALANCE = {
   haze:    { dmg: 1.25, hp: 1050 },
   teke:    { dmg: 0.84, hp: 900 },
   sayo:    { dmg: 1.0, hp: 1000 },
+  hibi: { dmg: 1.06, hp: 1020 },
   mobius: { dmg: 1.07, hp: 940 },
   kosei: { dmg: 0.9, hp: 980 },
   enji: { dmg: 0.86, hp: 1000 },

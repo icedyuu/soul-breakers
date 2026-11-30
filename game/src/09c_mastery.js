@@ -272,6 +272,12 @@ tsubaki: [   // black outfit + silver hair (greys), red accents
     { n: 'MOONLESS', rules: [{ h: [0, 360], s: 0.12, lm: 0.85 }] },
     { n: 'GLASS DOLL', glow: '#ffffff', rules: [{ h: [0, 360], s: 0.3, la: 0.22 }] },
   ],
+  hibi: [   // paper white + form clothes (orange, grey, white, brown)
+    { n: 'BLUEPRINT', rules: [{ h: [0, 360], hue: 215, s: 0.9 }] },
+    { n: 'SEPIA', rules: [{ h: [0, 360], hue: 35, s: 0.5, lm: 0.9 }] },
+    { n: 'NEWSPRINT', rules: [{ h: [0, 360], s: 0.05 }] },
+    { n: 'ORIGAMI', glow: '#ff7aa8', rules: [{ h: [0, 360], hue: 340, s: 1.2, la: 0.06 }] },
+  ],
     haunted: [   // hue rules that work on all four forms (brown / purple / yellow / red fur)
     { n: 'WITHERED', rules: [{ h: [0, 360], s: 0.55, lm: 0.82 }] },
     { n: 'NIGHTMARE', rules: [{ grey: 'also', l: [0.03, 0.4], hue: 270, ss: 0.3, lm: 0.7 }, { h: [0, 360], s: 1.15, lm: 0.72 }] },
