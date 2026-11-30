@@ -17150,7 +17150,7 @@ function sayoFace(g, r, c, o) {
 // ---------------------------------- the fighter ----------------------------------
 let SY_SK = null;   // skeleton of the figure being drawn (set in weaponBack, used by drawBoot for the thigh-high tops)
 const SAYO = {
-  id: 'sayo', name: 'SAYO', jp: 'サヨ', title: 'The Living Ink Artist', titleJp: '生ける墨の彫師',
+  id: 'sayo', name: 'ALEYNA', jp: 'アレイナ', title: 'The Living Ink Artist', titleJp: '生ける墨の彫師',
   style: 'HYBRID ALL-ROUNDER / SETUP', desc: 'A calm goth tattoo artist whose imagination comes alive in black ink. She tattoos marks onto her opponents, sends her cute spirit companions after them, grows spider lilies from the floor and finally makes every mark explode — PERMANENT INK.',
   stats: { power: 3, speed: 3, range: 3, defense: 3 },
   scale: 1.0, health: 1000, walk: 4.4, backWalk: 4.0, jumpV: -17, jumpX: 5, dashV: 14, backdashV: 11, backdashInv: 9, juggleMax: 6,
@@ -17698,9 +17698,9 @@ SAYO.drawHand = (g, F, side, t) => {
   g.save(); g.fillStyle = SYK; g.beginPath(); g.arc(ix + 7, iy - 7 + Math.sin(t * 0.1) * 1.5, 4, 0, TAU); g.fill(); g.strokeStyle = SYP; g.lineWidth = 1; g.stroke(); g.restore();
 };
 SAYO.howTo = {
-  title: 'SAYO',
+  title: 'ALEYNA',
   draw(g) {
-    xpHowTo(g, 'SAYO — THE LIVING INK ARTIST', SYP, [
+    xpHowTo(g, 'ALEYNA — THE LIVING INK ARTIST', SYP, [
       ['LIVING ART', 'Hits fill INK (it also refills slowly). H, Ink Shot, the cat spirit and the lily put TATTOO MARKS on the foe (max 5, 10 s each).'],
       ['SP1', 'Ink Shot — fast ink projectile from the needle. +1 mark, +ink. Interrupts, starts combos.'],
       ['↓→ SP1', 'Spider Lily (20 ink) — telegraphed ink trap under the foe, a giant lily holds them. Marked: +35% and longer.'],
