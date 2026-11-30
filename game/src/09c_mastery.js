@@ -260,6 +260,12 @@ tsubaki: [   // black outfit + silver hair (greys), red accents
     { n: 'GREEN PYRE', rules: [{ h: [345, 50], hue: 120, s: 1.1 }] },
     { n: 'WHITE HEAT', glow: '#ffe2a0', rules: [{ h: [345, 50], hue: 48, s: 0.8, la: 0.12 }, { grey: 'only', l: [0.03, 0.4], lm: 2.2 }] },
   ],
+  kosei: [   // blue-grey kimono, dark hair
+    { n: 'MOSS', rules: [{ h: [200, 240], hue: 110, s: 0.9 }] },
+    { n: 'DUSK', rules: [{ h: [200, 240], hue: 20, s: 1.0, lm: 0.85 }] },
+    { n: 'SUMI INK', rules: [{ h: [0, 360], s: 0.1 }] },
+    { n: 'WHITE CRANE', glow: '#ffffff', rules: [{ h: [200, 240], s: 0.15, la: 0.3 }] },
+  ],
     haunted: [   // hue rules that work on all four forms (brown / purple / yellow / red fur)
     { n: 'WITHERED', rules: [{ h: [0, 360], s: 0.55, lm: 0.82 }] },
     { n: 'NIGHTMARE', rules: [{ grey: 'also', l: [0.03, 0.4], hue: 270, ss: 0.3, lm: 0.7 }, { h: [0, 360], s: 1.15, lm: 0.72 }] },
