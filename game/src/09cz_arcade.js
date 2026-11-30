@@ -387,6 +387,7 @@ const ARC = {
     head(g, r, c, R) { if (R.mono) return; syBow(g, 0.86 * r, -0.86 * r, 0.2 * r, c.kp, 0.3); },
   },
   tsubaki: { n: 'SCHOOL NIGHT', jp: '夜の学校', pal: { jacket: '#2a3a5e', top: '#2a3a5e', uarm: '#2a3a5e', farm: '#2a3a5e', tail: '#22304e', tail2: '#3a4a6e', jacket2: '#5a6a8e', shirt: '#e8e8f0', belt: '#ffd84a', cuff: '#ffd84a', clip: '#ffd84a' } },
+  enji: { n: 'SNOWBOUND', jp: '雪原', pal: { coat: '#e8e4dc', coat2: '#b8b0a4', top: '#e8e4dc', scarf: '#2a6ad8', scarf2: '#1a4a9a', belt: '#6a4a30', leg: '#4a4a5a' } },
 };
 
 // ---------------- registration: slot 5 for every fighter ----------------

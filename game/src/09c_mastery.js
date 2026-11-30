@@ -254,6 +254,12 @@ tsubaki: [   // black outfit + silver hair (greys), red accents
     { n: 'VIOLET HUNT', rules: [{ grey: 'only', l: [0.03, 0.3], hue: 275, ss: 0.4, lm: 1.6 }, { h: [340, 20], hue: 290, s: 1.2 }] },
     { n: 'CRIMSON QUEEN', glow: '#ff2a3a', rules: [{ grey: 'only', l: [0.03, 0.3], hue: 352, ss: 0.6, lm: 1.5 }, { h: [340, 20], hue: 48, s: 1.3, la: 0.06 }] },
   ],
+  enji: [   // brown coat + grey hair (greys/browns), red scarf + flames
+    { n: 'BLUE FLAME', rules: [{ h: [345, 50], hue: 205, s: 1.2 }] },
+    { n: 'CINDER', rules: [{ h: [0, 360], s: 0.45, lm: 0.85 }] },
+    { n: 'GREEN PYRE', rules: [{ h: [345, 50], hue: 120, s: 1.1 }] },
+    { n: 'WHITE HEAT', glow: '#ffe2a0', rules: [{ h: [345, 50], hue: 48, s: 0.8, la: 0.12 }, { grey: 'only', l: [0.03, 0.4], lm: 2.2 }] },
+  ],
     haunted: [   // hue rules that work on all four forms (brown / purple / yellow / red fur)
     { n: 'WITHERED', rules: [{ h: [0, 360], s: 0.55, lm: 0.82 }] },
     { n: 'NIGHTMARE', rules: [{ grey: 'also', l: [0.03, 0.4], hue: 270, ss: 0.3, lm: 0.7 }, { h: [0, 360], s: 1.15, lm: 0.72 }] },

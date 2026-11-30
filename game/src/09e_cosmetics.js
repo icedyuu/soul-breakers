@@ -16,6 +16,7 @@ const TITLE_TOP = {
   hachi: ['EIGHT FEET OF DREAD', '八尺の恐怖'], kuchi: ['AM I PRETTY?', '私、きれい？'], jackpot: ['THE HOUSE ALWAYS WINS', '胴元は必ず勝つ'],
   haze: ['ZERO VISIBILITY', '視界ゼロ'], teke: ['THE LAST TRAIN', '最終電車'], haunted: ['THEY ALWAYS COME BACK', '彼らは必ず戻る'],
   sayo: ['NO REGRETS, ONLY INK', '後悔なき墨'],
+  enji: ["THE FIRE THAT NEVER DIES", "消えぬ炎"],
   tsubaki: ["THE GRINNING NIGHTMARE", "嗤う悪夢"],
 };
 function masteryTitle(ch, lv) { lv = clamp(lv | 0, 1, 10); return lv >= 10 ? (TITLE_TOP[ch.id] || ['SOUL BREAKER', '魂砕き']) : TITLE_GEN[lv - 1]; }
@@ -286,6 +287,12 @@ cosAdd('tsubaki', { c: '#e8233a', c2: '#e9ecf4', pt: 'spark', snd: 'bats' }, P =
     mk('HANGING AROUND', 'ぶら下がり', TPL.drop(P, 'dive', 'laugh'), { line: 'Peekaboo~' })],
   w: [mk('AHAHAHA', 'あはは', TPL.poses(P, ['laugh', ['victory', F => { CFX.snd('bats'); CFX.burst(F, P.c, 14, 8, 150); }], 'laugh'], null, { step: 30 }), { line: 'Too slow. Way too slow.' }),
     mk('KNIFE TOSS', 'ナイフ投げ', TPL.poses(P, ['whip_w', ['whip', F => CFX.snd('slash')], 'victory'], null, { step: 28 }), { loop: [ambient('spark', P.c, 14, 60, 220, 2)] })],
+}));
+cosAdd('enji', { c: '#ff5a1e', c2: '#ffc23a', pt: 'ember', snd: 'fire' }, P => ({
+  i: [mk('STILL BURNING', 'まだ燃える', TPL.charge(P, 'kneel', 'roar', 'stance'), { line: 'I can\'t die. So I\'ll keep burning.' }),
+    mk('WALK OF ASH', '灰の歩み', TPL.walk(P, 'punch', 'stance', {}), { line: 'Let\'s get this over with.' })],
+  w: [mk('UNDYING', '不死', TPL.poses(P, ['kneel', ['roar', F => { CFX.snd('fire'); CFX.burst(F, P.c, 18, 10, 160, 'ember'); }], 'victory'], null, { step: 32 }), { line: 'Still breathing. Still burning.' }),
+    mk('FIRE PUNCH', '炎拳', TPL.combo(P, ['m:L', 'm:M', 'm:sp1'], 'victory'), { loop: [ambient('ember', P.c, 14, 60, 220, 2)] })],
 }));
 cosAdd('haunted', { c: '#ffc24a', c2: '#ff3a3a', pt: 'spark', snd: 'servo' }, P => ({
   i: [mk('AFTER HOURS', '閉店後', TPL.poses(P, ['slump', ['twitch', F => { CFX.snd('creak'); }], ['intro', F => CFX.snd('servo')], 'stance'], null, { step: 34 }), { line: '...the show starts at midnight.' }),
