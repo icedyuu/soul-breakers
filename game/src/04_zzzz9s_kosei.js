@@ -39,7 +39,7 @@ function koseiFace(g, r, c, o) {
 }
 const KOSEI = {
   id: 'kosei', name: 'KOSEI', jp: 'コウセイ', title: 'The Wandering Sword', titleJp: '流浪の剣',
-  style: 'SWORDSMAN / COUNTER', desc: 'A wandering ronin who only knows real swordsmanship. Patient and precise: perfect parries, counters and punishes build FOCUS. Switches between one sword (ITTO) and two swords (NITO). Every whiff costs him.',
+  style: 'SWORDSMAN / COUNTER', desc: 'A wandering ronin with real swordsmanship only. Parries, counters and punishes build FOCUS. One sword (ITTO) or two (NITO). Every whiff costs him.',
   stats: { power: 4, speed: 3, range: 4, defense: 2 },
   scale: 1.0, health: 1000, walk: 4.2, backWalk: 3.9, jumpV: -16.5, jumpX: 4.8, dashV: 14, backdashV: 11, backdashInv: 8, juggleMax: 6,
   voicePitch: 0.78, voiceRate: 0.88,

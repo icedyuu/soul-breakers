@@ -37,7 +37,7 @@ class Battle {
     Music.play(this.stage.music);
   }
   newRound(first) {
-    this.round++; this.projs = []; FX.reset(); this.dialog = null; this.cine = null; this.freeze = null; this.slow = 0; this.hitstop = 0; this.focus = null;
+    this.round++; this.tilt = 0; this.projs = []; FX.reset(); this.dialog = null; this.cine = null; this.freeze = null; this.slow = 0; this.hitstop = 0; this.focus = null;
     const c1 = CHARS[this.cfg.p1], c2 = CHARS[this.cfg.p2];
     this.inputs.forEach(i => i.reset());
     this.p1 = new Fighter(c1, 1, STAGE_W / 2 - 220, 1, this.inputs[0]);
@@ -528,7 +528,10 @@ class Battle {
 
   // ---------------- rendering ----------------
   draw(g) {
+    const tilt = this.cam.rot = lerp(this.cam.rot || 0, this.tilt || 0, 0.07);   // visual-only world tilt (Mobius: UPSIDE DOWN)
+    if (Math.abs(tilt) > 0.002) { const k = 1 + Math.abs(Math.sin(tilt)) * 0.6; g.save(); g.translate(W / 2, H / 2); g.rotate(tilt); g.scale(k, k); g.translate(-W / 2, -H / 2); }
     if (Settings.pixel) this.drawWorldPixel(g); else this.drawWorldVector(g);
+    if (Math.abs(tilt) > 0.002) g.restore();
     drawHUD(g, this);
     if (this.cine && this.cine.over) this.cine.over(g, this.cine);   // full-screen cine layer above the HUD (e.g. Haunted Four's rare jumpscare)
     if (this.freeze) drawCutIn(g, this.freeze);

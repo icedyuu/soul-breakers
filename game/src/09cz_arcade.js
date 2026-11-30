@@ -389,6 +389,7 @@ const ARC = {
   tsubaki: { n: 'SCHOOL NIGHT', jp: '夜の学校', pal: { jacket: '#2a3a5e', top: '#2a3a5e', uarm: '#2a3a5e', farm: '#2a3a5e', tail: '#22304e', tail2: '#3a4a6e', jacket2: '#5a6a8e', shirt: '#e8e8f0', belt: '#ffd84a', cuff: '#ffd84a', clip: '#ffd84a' } },
   enji: { n: 'SNOWBOUND', jp: '雪原', pal: { coat: '#e8e4dc', coat2: '#b8b0a4', top: '#e8e4dc', scarf: '#2a6ad8', scarf2: '#1a4a9a', belt: '#6a4a30', leg: '#4a4a5a' } },
   kosei: { n: 'TRAVELER', jp: '旅人', pal: { top: '#6a4a34', uarm: '#6a4a34', farm: '#6a4a34', leg: '#4a3a2a', patch: '#8a6a4a', band: '#c8302a', belt: '#1a1a1a' } },
+  mobius: { n: 'SLEEPWALKER', jp: '夢遊病', pal: { top: '#22202a', check: '#f0f0f0', uarm: '#22202a', farm: '#f0f0f0', hair: '#22202a', hair2: '#f0f0f0', smoke: '#3a3a44', smoke2: '#8a8a94', accent: '#ff4a8a', paint: '#ff4a8a', eye: '#ff4a8a', ring2: '#ff4a8a' } },
 };
 
 // ---------------- registration: slot 5 for every fighter ----------------

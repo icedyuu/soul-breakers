@@ -16,6 +16,7 @@ const TITLE_TOP = {
   hachi: ['EIGHT FEET OF DREAD', '八尺の恐怖'], kuchi: ['AM I PRETTY?', '私、きれい？'], jackpot: ['THE HOUSE ALWAYS WINS', '胴元は必ず勝つ'],
   haze: ['ZERO VISIBILITY', '視界ゼロ'], teke: ['THE LAST TRAIN', '最終電車'], haunted: ['THEY ALWAYS COME BACK', '彼らは必ず戻る'],
   sayo: ['NO REGRETS, ONLY INK', '後悔なき墨'],
+  mobius: ["MASTER OF THE ENDLESS DREAM", "終わらぬ夢の主"],
   kosei: ["SWORD SAINT", "剣聖"],
   enji: ["THE FIRE THAT NEVER DIES", "消えぬ炎"],
   tsubaki: ["THE GRINNING NIGHTMARE", "嗤う悪夢"],
@@ -300,6 +301,12 @@ cosAdd('kosei', { c: '#9ab4e8', c2: '#ffffff', pt: 'petal', snd: 'wind' }, P => 
     mk('FALLING LEAF', '落葉', TPL.poses(P, ['sheathe', ['draw_w', F => CFX.snd('wind')], ['draw', F => { CFX.snd('slash'); CFX.burst(F, P.c2, 12, 8, 140, 'petal'); }], 'stance'], null, { step: 30 }), { line: 'Hm.' })],
   w: [mk('SHEATHE', '納刀', TPL.poses(P, ['draw', ['sheathe', F => CFX.snd('clack')], 'sheathe'], null, { step: 40 }), { line: 'The sword does not hurry.' }),
     mk('TWO SWORDS', '二刀', TPL.poses(P, ['guard', ['stance2', F => CFX.snd('clack')], 'stance2'], null, { step: 34 }), { loop: [ambient('petal', '#b8a060', 14, 60, 220, 2)] })],
+}));
+cosAdd('mobius', { c: '#b89aff', c2: '#2ad0c0', pt: 'spark', snd: 'boing' }, P => ({
+  i: [mk('CURTAIN CALL', '開幕', TPL.poses(P, ['bow', ['laugh', F => CFX.snd('boing')], 'stance'], null, { step: 34 }), { line: 'Shh... you are dreaming.' }),
+    mk('OUT OF THE RIFT', '裂け目から', TPL.warp(P, 'fold', 'laugh', { snd: 'rift' }), { line: 'Peekaboo! Wrong side!' })],
+  w: [mk('HEE HEE', 'ひひ', TPL.poses(P, ['laugh', ['bang', F => { CFX.snd('snap'); CFX.burst(F, P.c2, 16, 9, 150); }], 'laugh'], null, { step: 30 }), { line: 'Again! Again!' }),
+    mk('TAKE A BOW', 'お辞儀', TPL.poses(P, ['stance', ['bow', F => CFX.snd('boing')], 'bow'], null, { step: 36 }), { loop: [ambient('spark', P.c, 14, 60, 220, 2)] })],
 }));
 cosAdd('haunted', { c: '#ffc24a', c2: '#ff3a3a', pt: 'spark', snd: 'servo' }, P => ({
   i: [mk('AFTER HOURS', '閉店後', TPL.poses(P, ['slump', ['twitch', F => { CFX.snd('creak'); }], ['intro', F => CFX.snd('servo')], 'stance'], null, { step: 34 }), { line: '...the show starts at midnight.' }),
