@@ -10,6 +10,7 @@ const FCLASSES = {
 };
 const FCLASS_ORDER = ['rushdown', 'zoner', 'grappler', 'trickster', 'control', 'allround'];
 const FIGHTER_CLASS = {
+  enji: 'grappler',
   tsubaki: 'rushdown',
   kazuma: 'allround', honored: 'allround', haunted: 'allround', sayo: 'allround',
   yoru: 'rushdown', buzzu: 'rushdown', saint: 'rushdown', aimi: 'rushdown', kuchi: 'rushdown',

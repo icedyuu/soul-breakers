@@ -18384,6 +18384,375 @@ function tbUltFg(g, c) {
   if (c.flash > 0.01) { g.save(); g.globalAlpha = c.flash * 0.6; g.fillStyle = '#ffd0d8'; g.fillRect(0, 0, W, H); g.restore(); }
 }
 
+// ============================ ENJI — THE UNDYING FLAME ============================
+// Original bruiser / pressure fighter (#28). A young man who has been burning for years and cannot die. Not a fire
+// mage: he punches with burning fists. Look (original): ash-grey spiky hair with flame tips, charred bandages on both
+// arms, a torn red scarf, glowing scar lines across the chest, small permanent flames on shoulders and fists.
+// Core loop (EN_CFG) BURNING WILL: HEAT 0-100 from dealing/taking damage and self-damaging specials; HEAT raises his
+// damage (+0-25 %) and at 70+ his H gets 1 hit of armor. He REGENERATES slowly while not being hit, but only up to the
+// SCAR line: 30 % of every hit he takes is lost for good (max 25 % of max HP). Under 25 % HP: I WON'T DIE (regen x2,
+// self-damage specials cost nothing but give no HEAT). Determinism: fixed numbers only, no gameplay randomness.
+const ENR = '#ff5a1e', ENY = '#ffc23a', ENK = '#1a1210', ENA = '#8a8480';
+const EN_CFG = {
+  heat: { max: 100, dealt: 0.07, taken: 0.05, decayWait: 150, decay: 0.06, dmg: 0.2, armor: 70 },
+  regen: { wait: 90, perF: 0.045, low: 0.25 }, scar: { k: 0.3, max: 0.25 },
+  rush: { cost: 33, heat: 20 }, burn: { t: 360, every: 15, dmg: 4 }, growth: { t: 90, heal: 66 },
+};
+function enLow(F) { return F.hp <= F.maxHp * EN_CFG.regen.low; }
+function enHeat(F, amt) { if (!F.enOn || amt <= 0) return; const b = F.heat; F.heat = Math.min(EN_CFG.heat.max, F.heat + amt); F.enIdle = 0; if (b < EN_CFG.heat.armor && F.heat >= EN_CFG.heat.armor) FX.wtext(F.x, F.y - 236 * F.s, 'BURNING!', { size: 20, color: ENY, stroke: ENR, life: 30 }); }
+function enCap(F) { return F.maxHp - F.scar; }
+function enFlame(x, y, n, sp = 2, big = 1) { for (let i = 0; i < n; i++) FX.p({ type: 'ember', x: x + rand(-8, 8) * big, y: y + rand(-8, 8) * big, vx: rand(-sp, sp) * 0.5, vy: -rand(1, 2.5) * big, life: rand(14, 26), size: rand(3, 5.5) * big, color: i % 3 ? ENR : ENY, add: true }); }
+// a stylised flame tongue (body space), k = flicker phase
+function enTongue(g, x, y, s, k, a = 1) {
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(s, s);
+  const w = Math.sin(k) * 2;
+  g.fillStyle = ENR; g.beginPath(); g.moveTo(-6, 0); g.quadraticCurveTo(-8, -10, -2 + w, -22); g.quadraticCurveTo(1, -12, 3, -16 + w * 0.5); g.quadraticCurveTo(8, -8, 6, 0); g.closePath(); g.fill();
+  g.fillStyle = ENY; g.beginPath(); g.moveTo(-3, 0); g.quadraticCurveTo(-4, -7, 0 + w * 0.6, -13); g.quadraticCurveTo(4, -6, 3, 0); g.closePath(); g.fill();
+  g.restore();
+}
+function enjiFace(g, r, c, o) {
+  chibiFace(g, r, c, o);
+  const e = o.expr || 'normal';
+  if (e === 'hurt' || e === 'ko') return;
+  g.save(); g.strokeStyle = OUTLINE; g.lineCap = 'round'; g.lineWidth = 0.07 * r;   // heavy, determined brows
+  g.beginPath(); g.moveTo(0.3 * r, -0.2 * r); g.lineTo(0.72 * r, -0.08 * r); g.stroke();
+  g.strokeStyle = 'rgba(120,30,20,0.6)'; g.lineWidth = 0.04 * r; g.beginPath(); g.moveTo(0.18 * r, 0.42 * r); g.lineTo(0.36 * r, 0.62 * r); g.moveTo(0.24 * r, 0.4 * r); g.lineTo(0.3 * r, 0.5 * r); g.stroke();   // burn scar on the cheek
+  g.restore();
+}
+const ENJI = {
+  id: 'enji', name: 'ENJI', jp: 'エンジ', title: 'The Undying Flame', titleJp: '不死の炎',
+  style: 'BRUISER / PRESSURE', desc: 'A young man who has burned for years and cannot die. He fights with burning fists, heals while he burns — but every wound leaves a scar he can not heal past. Spends his own health for HEAT, and HEAT makes him hit harder.',
+  stats: { power: 5, speed: 2, range: 2, defense: 4 },
+  scale: 1.0, health: 1100, walk: 4.0, backWalk: 3.6, jumpV: -16.5, jumpX: 4.8, dashV: 13, backdashV: 10, backdashInv: 6, juggleMax: 6,
+  voicePitch: 0.82, voiceRate: 0.92,
+  colors: {
+    skin: '#f2d2bf', hair: '#8a8480', hair2: '#5e5854', top: '#3a2a24', leg: '#2c2420', boot: '#2a1e1a', foot: '#2a1e1a',
+    uarm: '#e8dccc', farm: '#e8dccc', hand: '#f2d2bf', cuff: '#4a3a30', belt: '#5a3a24', eye: '#ff8a2a', eye2: '#5a1a08', accent: ENR, brow: '#5e5854',
+    warm: '#3a2c26', sole: '#140c0a', pad: '#5a2a18', scarf: '#c8241a', scarf2: '#8a1810', scarLine: ENY, coat: '#4a3a32', coat2: '#2e2420', male: 1,
+    heat: 0,
+  },
+  afterColors: [ENR, ENY, '#ffffff'],
+  stance: { t: 0.2, hd: -0.05, fa1: 1.25, fa2: 2.55, ba1: 0.95, ba2: 2.75, fl1: 0.5, fl2: -0.05, bl1: -0.4, bl2: -0.35, hipH: 84 },
+  poses: {
+    walk: { wk: 0.9, t: 0.24, fa1: 1.2, fa2: 2.5, ba1: 0.9, ba2: 2.7 },
+    dash: { t: 0.55, hd: -0.2, fa1: 1.4, fa2: 2.2, ba1: -0.4, ba2: 0.2, fl1: 0.95, fl2: 0.3, bl1: -0.6, bl2: -0.8, hipH: 76 },
+    punch_w: { t: -0.1, hd: 0.05, fa1: 0.2, fa2: 2.4, ba1: 1.3, ba2: 2.4, fl1: 0.4, fl2: 0.05, bl1: -0.45, bl2: -0.25 },
+    punch: { t: 0.45, hd: -0.1, fa1: 1.62, fa2: 1.62, ba1: 0.1, ba2: 1.1, fl1: 0.85, fl2: 0.05, bl1: -0.6, bl2: -0.35 },
+    hammer_w: { t: -0.25, hd: 0.2, fa1: 3.0, fa2: 3.4, ba1: 2.8, ba2: 3.3, fl1: 0.4, fl2: 0.05, bl1: -0.4, bl2: -0.2 },
+    hammer: { t: 0.7, hd: -0.2, fa1: 1.2, fa2: 0.9, ba1: 1.1, ba2: 0.8, fl1: 0.9, fl2: -0.3, bl1: -0.6, bl2: -0.6, hipH: 72 },
+    upper_w: { t: 0.4, hd: -0.2, fa1: 0.4, fa2: 1.2, ba1: 1.0, ba2: 2.4, fl1: 0.9, fl2: -0.4, bl1: -0.4, bl2: -0.6, hipH: 70 },
+    upper: { t: -0.2, hd: 0.3, fa1: 2.9, fa2: 3.0, ba1: 0.6, ba2: 1.6, fl1: 0.3, fl2: 0.05, bl1: -0.3, bl2: -0.1 },
+    rush1: { t: 0.5, fa1: 1.6, fa2: 1.6, ba1: 0.9, ba2: 2.6, fl1: 0.8, bl1: -0.6 },
+    rush2: { t: 0.5, fa1: 0.9, fa2: 2.6, ba1: 1.6, ba2: 1.6, fl1: 0.8, bl1: -0.6 },
+    leap: { base: 'jump', t: -0.3, fa1: 2.8, fa2: 3.3, ba1: 2.6, ba2: 3.2, fl1: 0.9, fl2: -0.6, bl1: 0.3, bl2: -0.5 },
+    stomp: { t: 0.5, hd: 0.2, fa1: 0.8, fa2: 0.5, ba1: 0.6, ba2: 0.4, fl1: 1.3, fl2: -0.6, bl1: -0.4, bl2: -0.9, hipH: 62 },
+    grab: { t: 0.35, fa1: 1.7, fa2: 1.9, ba1: 1.5, ba2: 1.8, fl1: 0.6, bl1: -0.5 },
+    kneel: { t: 0.5, hd: 0.5, fa1: 0.6, fa2: 1.2, ba1: 0.3, ba2: 0.9, fl1: 1.5, fl2: -0.2, bl1: 0.0, bl2: -1.6, hipH: 50 },
+    roar: { t: -0.3, hd: 0.45, fa1: 0.7, fa2: 1.0, ba1: 0.6, ba2: 0.9, fl1: 0.55, fl2: 0.05, bl1: -0.5, bl2: -0.2 },
+    hug: { t: 0.3, hd: 0.1, fa1: 1.9, fa2: 2.6, ba1: 1.8, ba2: 2.6, fl1: 0.5, bl1: -0.4 },
+    defeat: { ground: 0, hipH: 18, t: -0.3, hd: 0.36, fa1: 0.95, fa2: 1.85, ba1: -0.75, ba2: -0.55, fl1: 1.45, fl2: 1.3, bl1: 1.15, bl2: 2.4 },
+    intro: { t: -0.3, hd: 0.45, fa1: 0.7, fa2: 1.0, ba1: 0.6, ba2: 0.9, fl1: 0.55, fl2: 0.05, bl1: -0.5, bl2: -0.2 },
+    victory: { t: 0.05, hd: 0.0, fa1: 2.9, fa2: 3.0, ba1: 0.6, ba2: 1.6, fl1: 0.4, fl2: 0.05, bl1: -0.4, bl2: -0.2 },
+  },
+  intro: 'I can\'t die. So I\'ll keep burning.',
+  wins: ['Still breathing. Still burning.', 'You hit hard. It didn\'t matter.', 'Pain is just fuel.'],
+  ropes: [{ id: 'scarf', at: sk => [sk.neck[0] - 6, sk.neck[1] + 4], n: 6, seg: 10, w0: 9, w1: 5, color: 'scarf', grav: 0.25, wind: 0.8 }],
+  hairBack(g, r, c, R) { polyR(g, r, [[0.4, -0.9], [-0.3, -1.25], [-1.0, -0.95], [-1.4, -0.4], [-1.32, 0.3], [-1.05, 0.6], [-0.5, 0.4], [0.1, 0.2]], c.hair2, R); },
+  hairFront(g, r, c, R, o) {
+    skullHair(g, r, c, R);
+    // big spiky ash-grey hair
+    polyR(g, r, [[-1.2, -0.3], [-1.5, -0.9], [-0.9, -0.85], [-1.0, -1.45], [-0.4, -1.1], [-0.15, -1.6], [0.2, -1.12], [0.65, -1.4], [0.72, -0.95], [1.25, -0.9], [1.05, -0.5], [1.18, -0.1], [0.9, -0.3], [0.7, 0.0], [0.5, -0.35], [0.2, -0.2], [-0.1, -0.5]], c.hair, R);
+    if (R.mono) return;
+    shine(g, r, [[-0.2, -1.0], [0.4, -1.0]], R);
+    const T = (o && o.T) || 0, hk = c.heat || 0;   // flame tips on the spikes
+    for (const [x, y, i] of [[-0.15, -1.58, 0], [0.65, -1.38, 1], [-1.0, -1.42, 2]]) enTongue(g, x * r, y * r, 0.028 * r * (0.7 + hk * 0.6), T * 0.3 + i * 2, 0.75 + 0.25 * hk);
+  },
+  neckWear(g, sk, p, c, R) {
+    const n = sk.neck;
+    poly(g, [[n[0] - 12, n[1] - 2], [n[0] + 10, n[1] - 4], [n[0] + 12, n[1] + 7], [n[0] - 12, n[1] + 8]], R.mono || c.scarf, R, 1.8);
+    if (!R.mono) { g.strokeStyle = c.scarf2; g.lineWidth = 1.2; g.beginPath(); g.moveTo(n[0] - 10, n[1] + 3); g.lineTo(n[0] + 10, n[1] + 2); g.stroke(); }
+  },
+  torsoDetail(g, L, bw, c, R, o) {
+    // open tattered coat over a bare, scarred chest
+    g.fillStyle = c.skin; g.beginPath(); g.moveTo(-2 * bw, -L - 2); g.lineTo(14 * bw, -L - 2); g.lineTo(12 * bw, 2); g.lineTo(0, 2); g.closePath(); g.fill();
+    g.fillStyle = c.coat; g.fillRect(-20 * bw, -L - 4, 17 * bw, L + 10);
+    g.strokeStyle = c.coat2; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-4 * bw, -L); g.lineTo(-3 * bw, 6); g.stroke();
+    const hk = c.heat || 0, T = (o && o.T) || 0;
+    g.save(); if (hk > 0.05) { g.globalCompositeOperation = 'lighter'; g.shadowColor = ENR; g.shadowBlur = FX.hq ? 6 * hk : 0; }
+    g.strokeStyle = hk > 0.05 ? `rgba(255,${150 + 80 * hk},60,${0.4 + 0.6 * hk * (0.8 + 0.2 * Math.sin(T * 0.2))})` : 'rgba(150,60,40,0.55)'; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(2 * bw, -L * 0.85); g.lineTo(8 * bw, -L * 0.6); g.lineTo(4 * bw, -L * 0.4); g.lineTo(11 * bw, -L * 0.18); g.moveTo(10 * bw, -L * 0.8); g.lineTo(6 * bw, -L * 0.62); g.stroke();
+    g.restore();
+    g.fillStyle = c.belt; g.fillRect(-20 * bw, -4, 34 * bw, 5);
+  },
+  shoulderOver(g, sk, p, c, R) {   // charred bandage wraps on the arms
+    if (R.mono) return;
+    const wrap = (A, B, n) => { for (let i = 1; i < n; i++) { const P = lerpP(A, B, i / n), a = Math.atan2(B[1] - A[1], B[0] - A[0]) + Math.PI / 2 + 0.3; g.strokeStyle = i % 2 ? 'rgba(80,50,40,0.5)' : 'rgba(255,255,255,0.35)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(P[0] - Math.cos(a) * 6, P[1] - Math.sin(a) * 6); g.lineTo(P[0] + Math.cos(a) * 6, P[1] + Math.sin(a) * 6); g.stroke(); } };
+    wrap(sk.sF, sk.fe, 4); wrap(sk.fe, sk.fh, 4);
+  },
+  drawSkirt(g, sk, p, c, R, o) {   // tattered coat tails
+    const h = sk.hip, fl = Math.sin((((o && o.T) || 0)) * 0.1) * 2;
+    poly(g, [[h[0] - 16, h[1] - 8], [h[0] - 4, h[1] - 8], [h[0] - 2, h[1] + 20 + fl], [h[0] - 8, h[1] + 14], [h[0] - 13, h[1] + 24 + fl], [h[0] - 20, h[1] + 12]], R.mono || c.coat, R, 1.8);
+  },
+  weaponFront(g, sk, p, c, R, o) {
+    if (R.mono) return;
+    const T = (o && o.T) || 0, hk = c.heat || 0;
+    enTongue(g, sk.fh[0], sk.fh[1] - 2, 0.8 + hk * 0.6, T * 0.35, 0.85);
+    enTongue(g, sk.sF[0] - 2, sk.sF[1] - 4, 0.5 + hk * 0.4, T * 0.3 + 1, 0.7);
+  },
+  weaponBack(g, sk, p, c, R, o) { if (R.mono) return; const T = (o && o.T) || 0; enTongue(g, sk.bh[0], sk.bh[1] - 2, 0.7 + (c.heat || 0) * 0.5, T * 0.33 + 2, 0.8); },
+};
+makeChibi(ENJI, { build: { arm: 1.16, leg: 1.04, torso: 1.12 }, colors: {} });
+ENJI.faceFn = enjiFace;
+const EN_PAL = {};
+ENJI.palette = F => {
+  const arc = F.variant === 5 && typeof cosPal === 'function' ? cosPal(ENJI) : null;
+  const hk = Math.round((F.heat || 0) / 25) / 4, key = (arc ? 'a' : '') + hk;
+  return EN_PAL[key] || (EN_PAL[key] = { ...(arc || ENJI.colors), heat: hk });
+};
+ENJI.initFighter = F => {
+  F.enOn = true; F.heat = 0; F.heatShow = 0; F.scar = 0; F.enIdle = 0; F.enHurtT = 999; F.enHp = F.hp; F.enStats = { healed: 0, self: 0, burns: 0 };
+};
+ENJI.dmgBonus = F => 1 + EN_CFG.heat.dmg * (F.heat || 0) / EN_CFG.heat.max;
+ENJI.armorHits = (F, m) => (F.heat >= EN_CFG.heat.armor && (F.moveKey === 'H' || F.moveKey === 'FF')) ? 1 : 0;
+ENJI.armorBuff = (F, m) => F.heat >= EN_CFG.heat.armor && (F.moveKey === 'H' || F.moveKey === 'FF');
+ENJI.onDealDamage = (A, D, dmg) => { if (!BT || !BT.cine) enHeat(A, dmg * EN_CFG.heat.dealt); };
+ENJI.statePose = F => {
+  if (F.state === 'defeat') return F.sf < 26 ? ['hit', 0.2] : ['defeat', 0.07];
+  if (F.state === 'victory' && !F.cos) return ['victory', 0.12];
+  if (F.state === 'intro' && !F.cos) return [F.sf < 50 ? 'roar' : 'stance', 0.12];
+  if (F.state === 'dash') return ['dash', 0.4];
+  return null;
+};
+ENJI.tick = F => {
+  const O = F.opp; if (!O) return;
+  const H = EN_CFG.heat, G = EN_CFG.regen, live = BT && BT.phase === 'fight' && !F.ko && !BT.cine;
+  F.heatShow = lerp(F.heatShow, F.heat, 0.2);
+  // damage taken since last frame → scar + heat
+  if (F.hp < F.enHp - 0.01) {
+    const d = F.enHp - F.hp;
+    if (!F.enSelf) { F.scar = Math.min(F.maxHp * EN_CFG.scar.max, F.scar + d * EN_CFG.scar.k); F.enHurtT = 0; if (live) enHeat(F, d * H.taken); }
+    F.enSelf = false;
+  }
+  if (!live) { F.enHp = F.hp; return; }
+  F.enHurtT++; F.enIdle++;
+  // regeneration up to the scar line
+  if (F.enHurtT > G.wait && F.hp < enCap(F)) { const k = enLow(F) ? 2 : 1, h = Math.min(enCap(F) - F.hp, G.perF * k); F.hp += h; F.enStats.healed += h; if (F.T % 30 === 0 && !F.hidden) FX.p({ type: 'spark', x: F.x + rand(-20, 20), y: F.y - rand(40, 180), vx: 0, vy: -1, life: 20, size: 2.4, color: '#ffd08a', add: true }); }
+  if (F.enIdle > H.decayWait) F.heat = Math.max(0, F.heat - H.decay);
+  if (!F.hidden && F.T % (F.heat > 50 ? 3 : 6) === 0) { const s = F.handW('f'); FX.p({ type: 'ember', x: s[0] + rand(-6, 6), y: s[1] - 4, vx: rand(-0.4, 0.4), vy: -rand(1, 2), life: 16, size: 3, color: F.T % 2 ? ENR : ENY, add: true }); }
+  // the burn he put on the foe
+  if (O.enBurnT > 0) { O.enBurnT--; if (O.enBurnT % EN_CFG.burn.every === 0 && !O.ko) { O.hp = Math.max(1, O.hp - EN_CFG.burn.dmg); F.stats.dmg += EN_CFG.burn.dmg; } if (O.enBurnT % 4 === 0 && !O.hidden) enFlame(O.x + rand(-20, 20), O.y - rand(30, 170), 1, 1, 0.8); }
+  F.enHp = F.hp;
+};
+function enSelfHit(F, amt) {   // self-damage (never lethal); under 25 % HP it costs nothing and gives no heat
+  if (enLow(F)) return false;
+  F.enSelf = true; F.hp = Math.max(1, F.hp - amt); F.enStats.self += amt; enFlame(F.x, F.y - 120, 8, 2, 1.2); return true;
+}
+ENJI.introFx = F => { enFlame(F.x, F.y - 120, 20, 3, 1.4); Sound.play('fire'); };
+// ---------------------------------- moves ----------------------------------
+ENJI.moves = Object.assign(baseNormals({ dmg: 1.04, spd: 1, rng: 0.95 }), {
+  sp1: {
+    name: 'FIRE PUNCH', jp: '炎拳', desc: 'His signature: a straight burning punch with a step forward. Big knockback, splats the foe against the wall.', special: 1, lvl: 4,
+    poses: ['punch_w', 'punch'], st: 12, act: 4, rec: 20, cd: 90, dmg: 120, hs: 26, bs: 16, kb: 13, hb: { x: 10, y: -175, w: 96, h: 60 }, str: 3, shake: 8, sfx: 'fire',
+    tick(F, f) { if (f <= 14) { F.vx = F.facing * (f < 10 ? 3 : 9); F.ctrlVel = true; } if (f === 12) { const h = F.handW('f'); enFlame(h[0], h[1], 10, 3, 1.2); } },
+    onHit(A, D) { D.canSplat = true; const c = D.chestW(); enFlame(c[0], c[1], 14, 4, 1.3); },
+  },
+  sp1f: {
+    name: 'EMBER RUSH', jp: '燼の連打', desc: 'Four burning punches while walking forward, the last one launches. Costs 3% HP, gives +20 HEAT. Under 25% HP: free, but no HEAT.', special: 1, lvl: 4,
+    poses: ['rush1', 'rush2'], st: 10, act: 16, rec: 18, cd: 150, dmg: 32, hits: 4, interval: 4, hs: 18, bs: 10, kb: 1.5, hb: { x: 5, y: -175, w: 92, h: 70 }, str: 2, sfx: 'fire',
+    final: { dmg: 46, launch: -11, kb: 3, hs: 30, str: 3 },
+    poseFn(F, f) { return f <= 10 ? 'punch_w' : f <= 26 ? ((f >> 2) % 2 ? 'rush1' : 'rush2') : 'stance'; },
+    onStart(F) { if (enSelfHit(F, EN_CFG.rush.cost)) enHeat(F, EN_CFG.rush.heat); },
+    tick(F, f) { if (f > 10 && f <= 26) { F.vx = F.facing * 3.5; F.ctrlVel = true; if (f % 4 === 0) { const h = F.handW(f % 8 ? 'f' : 'b'); enFlame(h[0], h[1], 3, 2); } } },
+  },
+  counter: {
+    name: 'BURN THROUGH', jp: '焼き通し', desc: 'He walks straight through a hit (1 hit of armor, he takes the damage) and answers with a heavy burning hook.', special: 1, lvl: 4,
+    poses: ['hammer_w', 'punch'], st: 16, act: 5, rec: 24, cd: 200, dmg: 110, hs: 28, bs: 16, kb: 9, hb: { x: 8, y: -180, w: 92, h: 70 }, str: 3, armor: [1, 21], armorHits: 1, shake: 7, sfx: 'fire',
+    tick(F, f) { if (f <= 16) { F.vx = F.facing * 2.5; F.ctrlVel = true; } if (f % 4 === 0 && f < 18) enFlame(F.x, F.y - 120, 2, 2, 1.1); },
+  },
+  sp2: {
+    name: 'PILLAR LEAP', jp: '火柱跳び', desc: 'He blasts himself into the air on a pillar of fire and lands as a burning stomp (overhead). His tool against zoners.', special: 1, lvl: 4,
+    poses: ['leap', 'stomp'], st: 26, act: 6, rec: 24, cd: 160, dmg: 120, type: 'overhead', hs: 26, bs: 16, kb: 6, hb: { x: -50, y: -140, w: 150, h: 140 }, str: 3, shake: 9, sfx: 'fire',
+    poseFn(F, f) { return f <= 22 ? 'leap' : f <= 40 ? 'stomp' : 'stance'; },
+    tick(F, f, O) {
+      if (f === 1) { F.enX0 = F.x; F.enTx = clamp(F.x + F.facing * clamp(Math.abs(O.x - F.x) - 30, 140, 320), 55, STAGE_W - 55); enFlame(F.x, GROUND - 10, 18, 3, 1.4); FX.shakeIt(4); }
+      if (f <= 26) { const k = f / 26; F.x = lerp(F.enX0, F.enTx, k); F.y = GROUND - Math.sin(k * Math.PI) * 220; F.vx = 0; F.ctrlVel = true; if (f % 2) enFlame(F.x, F.y - 20, 2, 1); }
+      if (f === 26) { F.y = GROUND; FX.dust(F.x, GROUND, 14); FX.ring(F.x, GROUND - 6, ENR, 10, 130, 16, 5, 0.25); enFlame(F.x, GROUND - 10, 16, 4, 1.4); }
+      if (f > 26) F.y = GROUND;
+    },
+  },
+  sp2f: {
+    name: 'IGNITION GRAB', jp: '点火掴み', desc: 'Command grab: he grabs the foe and sets them on fire. Unblockable. The foe BURNS for 6 s (small damage over time).', special: 1, lvl: 4,
+    poses: ['grab', 'grab'], st: 7, act: 4, rec: 30, cd: 240, dmg: 1, type: 'unblock', grab: 1, hb: { x: 0, y: -175, w: 80, h: 170 }, str: 3, sfx: 'grab',
+    tick(F, f) { if (f >= 2 && f <= 9) { F.vx = F.facing * 6; F.ctrlVel = true; } },
+    onHit(F, D) { BT.startCine(F, D, CINE.enjiGrab, { zoom: 1.4 }); return true; },
+  },
+  sp2d: {
+    name: 'REGROWTH', jp: '再生', desc: 'He kneels and lets the fire rebuild him: x6 regeneration for 1.5 s (up to the SCAR line). Very vulnerable — any hit stops it.', special: 1, lvl: 4,
+    poses: ['kneel', 'kneel'], st: 10, act: 1, rec: 92, cd: 420, sfx: 'fire',
+    poseFn(F, f) { return f < 98 ? 'kneel' : 'stance'; },
+    tick(F, f) {
+      if (f > 10 && f <= 100) { const h = Math.min(enCap(F) - F.hp, EN_CFG.growth.heal / 90); if (h > 0) { F.hp += h; F.enStats.healed += h; F.enHp = F.hp; } if (f % 3 === 0) enFlame(F.x + rand(-26, 26), F.y - rand(20, 150), 2, 1, 1.2); }
+      if (f === 11) FX.wtext(F.x, F.y - 220, 'REGROWTH', { size: 18, color: ENY, stroke: ENR, life: 26 });
+    },
+  },
+  ult: {
+    name: 'ETERNAL PYRE', jp: '永劫の火葬', desc: 'Ultimate. He stands in a giant flame and walks through three hits as his skin burns away and grows back, wraps the foe in the fire and ends it with a final Fire Punch that sends a pillar of flame into the sky. Costs him 5% HP. Damage once at the end.', ult: 1, lvl: 6, cost: 100,
+    poses: ['roar', 'punch'], st: 8, act: 8, rec: 34, dmg: 0.01, hs: 40, bs: 20, kb: 1, hb: { x: 0, y: -220, w: 170, h: 220 }, invuln: [0, 14], str: 3, vx: 6, sfx: 'fire',
+    onHit(F, D) { D.hp = Math.min(D.maxHp, D.hp + (D.lastDmg || 0)); D.comboDmg -= D.lastDmg || 0; BT.startCine(F, D, CINE.enji, { zoom: 1.3 }); return true; },
+  },
+});
+(() => {
+  const M = ENJI.moves;
+  Object.assign(M.L, { name: 'Burning Jab', poses: ['punch_w', 'punch'], sw: { cx: 0, cy: -150, r: 56, a0: -0.3, a1: 0.3, color: ENR } });
+  Object.assign(M.M, { name: 'Hook', poses: ['punch_w', 'punch'], hb: { x: 10, y: -170, w: 84, h: 50 }, sw: { cx: 0, cy: -150, r: 74, a0: -1.0, a1: 0.5, color: ENR } });
+  Object.assign(M.H, { name: 'Hammer Fist', poses: ['hammer_w', 'hammer'], hb: { x: 10, y: -170, w: 92, h: 150 }, sw: { cx: -6, cy: -150, r: 96, a0: -2.0, a1: 0.3, color: ENY } });
+  Object.assign(M.cL, { name: 'Low Fist' });
+  Object.assign(M.cM, { name: 'Rising Hook', type: 'mid', poses: ['upper_w', 'upper'], hb: { x: 5, y: -200, w: 70, h: 150 } });
+  Object.assign(M.cH, { name: 'Ash Sweep' });
+  Object.assign(M.jH, { name: 'Flame Knee' });
+  Object.assign(M.LH, { name: 'Pyre Uppercut', poses: ['upper_w', 'upper'] });
+  Object.assign(M.FF, { name: 'Burning Charge', poses: ['dash', 'punch'] });
+})();
+ENJI.moves.sp1.__ai = { reach: 200, kind: 'melee', anti: false, st: 12, low: false, over: false };
+ENJI.moves.sp1f.__ai = { reach: 220, kind: 'melee', anti: false, st: 10, low: false, over: false };
+ENJI.moves.counter.__ai = { reach: 180, kind: 'melee', anti: false, st: 16, low: false, over: false };
+ENJI.moves.sp2.__ai = { reach: 420, kind: 'melee', anti: false, st: 26, low: false, over: true };
+ENJI.moves.sp2d.__ai = { reach: 900, kind: 'buff', anti: false, st: 10, low: false, over: false };
+ENJI.moves.sp2d.cpuOk = F => Math.abs(F.opp.x - F.x) > 500 && F.hp < enCap(F) - 50;
+ENJI.moves.sp2.cpuOk = F => Math.abs(F.opp.x - F.x) > 250;
+ENJI.combos = [
+  { name: 'Hammer Fist', notation: 'L → M → H', seq: ['L', 'M', 'H'] },
+  { name: 'Fire Punch', notation: 'L → M → H → SP1 (Fire Punch)', seq: ['L', 'M', 'H', 'sp1'] },
+  { name: 'Ember Rush', notation: 'L → M → H → ↓→SP1 (Ember Rush)', seq: ['L', 'M', 'H', 'sp1f'] },
+  { name: 'Eternal Pyre', notation: 'L → M → SP1+SP2 (Ultimate)', seq: ['L', 'M', 'ult'], meter: 1 },
+];
+ENJI.applyTrial = (A, tr) => { if (tr && tr.meter) A.meter = 100; };
+ENJI.drawHand = (g, F, side, t) => {
+  const hot = F.heat >= EN_CFG.heat.armor, low = enLow(F);
+  xpPanel(g, F, side, t, {
+    col: hot ? ENY : ENR, col2: '#ffffff', icon: '', flash: hot,
+    title: low ? 'BURNING WILL · I WON\'T DIE' : hot ? 'BURNING WILL · BURNING!' : 'BURNING WILL',
+    sub: `熱 · +${Math.round(EN_CFG.heat.dmg * F.heat)}% dmg${hot ? ' · H armor' : ''} · scar −${Math.round(F.scar)} HP`,
+    k: F.heatShow / EN_CFG.heat.max, label: `HEAT ${Math.floor(F.heat)}`, marks: [EN_CFG.heat.armor / 100],
+    badges: [['sp1', 'S1|FIRE PUNCH'], ['sp1f', '↓→S1|RUSH −3%'], ['counter', '↓←S1|BURN THRU'], ['sp2', 'S2|LEAP'], ['sp2f', '↓→S2|IGNITE'], ['sp2d', '↓↓S2|REGROW']],
+  });
+  const pw = 330, x0 = side > 0 ? 40 : W - 40 - pw, ix = side > 0 ? x0 + 33 : x0 + pw - 33, iy = 560 + 40;
+  enTongue(g, ix, iy, 1.3 + F.heat / 100, t * 0.3, 1);
+};
+// scar line on his own health bar is shown as text in the panel (keeps the HUD untouched)
+ENJI.howTo = {
+  title: 'ENJI',
+  draw(g) {
+    xpHowTo(g, 'ENJI — THE UNDYING FLAME', ENR, [
+      ['BURNING WILL', 'HEAT (dealing/taking hits, self-damage) = up to +25% damage; 70+ = armor on H. Regenerates when not hit, but only up to the SCAR (30% of every hit is lost for good, max 25%).'],
+      ['SP1', 'Fire Punch — straight burning punch, big knockback, wall splat.'],
+      ['↓→ SP1', 'Ember Rush — 4 punches walking forward, launches. Costs 3% HP, +20 HEAT.'],
+      ['↓← SP1', 'Burn Through — walks through one hit (armor) and hooks back.'],
+      ['SP2', 'Pillar Leap — fire-jump forward, lands as an overhead stomp.'],
+      ['↓→ SP2', 'Ignition Grab — command grab, the foe burns for 6 s.'],
+      ['↓↓ SP2', 'Regrowth — kneel and heal fast (up to the scar). Any hit stops it.'],
+    ], 'Under 25% HP: I WON\'T DIE — regeneration x2, Ember Rush costs nothing. Ultimate (SP1+SP2): ETERNAL PYRE.');
+  },
+};
+CHARS.push(ENJI);
+finalizeMoves(ENJI);
+
+// ============================ ENJI — cinematics ============================
+// IGNITION GRAB: he grips the foe, flames climb up his arms onto them, a point-blank burning headbutt, shove away + BURN.
+// ETERNAL PYRE (ultimate): 1 the screen turns black-red, he stands still inside a huge flame, his skin burns away and
+// grows back · 2 he walks slowly toward the foe and takes three blows without stopping · 3 he wraps the foe in the
+// fire · 4 one last Fire Punch sends a pillar of flame into the sky — the ONE damaging hit · "Burn with me."
+// Frame-scripted (no randomness in the outcome): works from both sides, in replays and online.
+const EN_ULT = { glow: 4, stand: 14, walk: 60, blows: [78, 96, 114], hug: 132, wind: 170, punch: 184, pillar: 186, pose: 228, say: 232, end: 266, dmg: 240, cost: 0.05 };
+CINE.enjiGrab = function (A, D, f, c) {
+  const dir = A.facing;
+  if (f === 1) { D.x = clamp(A.x + dir * 64, 60, STAGE_W - 60); D.y = GROUND; D.forcePose = 'hit'; A.forcePose = 'grab'; c.zoom = 1.45; FX.darkTarget = 0.35; Sound.play('grab'); }
+  if (f > 4 && f < 34 && f % 3 === 0) { const h = A.handW('f'); enFlame(lerp(h[0], D.x, (f - 4) / 30), D.y - 120 + rand(-30, 30), 2, 1.5, 1.1); }
+  if (f === 14) { BT.scriptHit(A, D, 30, { str: 2, sfx: 'fire' }); D.forcePose = 'hit2'; }
+  if (f === 26) { A.forcePose = 'roar'; BT.scriptHit(A, D, 30, { str: 2, sfx: 'fire' }); }
+  if (f === 36) { A.forcePose = 'punch'; BT.scriptHit(A, D, 44, { str: 3, sfx: 'fire' }); FX.shakeIt(10); FX.impactFrame(2); const ch = D.chestW(); enFlame(ch[0], ch[1], 22, 4, 1.4); }
+  if (f >= 44) { D.enBurnT = EN_CFG.burn.t; A.enStats.burns++; FX.wtext(D.x, D.y - 230 * D.s, 'BURNING', { size: 22, color: ENY, stroke: ENR, life: 30 }); FX.darkTarget = 0; BT.release(D, dir * 9, -7); return true; }
+};
+CINE.enji = function (A, D, f, c) {
+  const U = EN_ULT, dir = c.dir || A.facing;
+  if (f === 1) {
+    A.x = clamp(A.x, 240, STAGE_W - 240); A.y = GROUND; D.y = GROUND; c.dir = A.facing; c.A = A; c.D = D;
+    D.x = clamp(A.x + A.facing * 300, 120, STAGE_W - 120); D.facing = -A.facing; D.forcePose = 'stance';
+    A.forcePose = 'roar'; c.zoom = 1.25; c.camX = (A.x + D.x) / 2; c.camY = GROUND - 160;
+    c.red = 0; c.fire = 0; c.burn = 0; c.pillar = 0; c.flash = 0; c.bars = 0; c.hug = 0;
+    c.bg = enUltBg; c.fg = enUltFg; FX.darkTarget = 0;
+    BT.say(A, 'Go ahead. Hit me.', 60); Sound.play('fire');
+  }
+  c.bars = f < U.pose ? Math.min(1, c.bars + 0.05) : Math.max(0, c.bars - 0.08);
+  if (f >= U.glow && f < U.pose) c.red = Math.min(1, c.red + 0.03);
+  // 1 standing in the fire
+  if (f >= U.stand && f < U.hug) c.fire = Math.min(1, c.fire + 0.04);
+  if (f >= U.stand && f < U.walk) { c.burn = (f - U.stand) / (U.walk - U.stand); c.zoom = lerp(c.zoom, 1.6, 0.05); c.camX = lerp(c.camX, A.x, 0.06); c.camY = lerp(c.camY, A.y - 150, 0.06); }
+  if (f === U.stand) { Sound.play('roar', 0.6); FX.shakeIt(6); }
+  if (f > U.stand && f < U.hug && f % 2 === 0) enFlame(A.x + rand(-40, 40), A.y - rand(0, 200), 2, 2, 1.4);
+  // 2 the slow walk; three blows from the foe that change nothing
+  if (f >= U.walk && f < U.hug) {
+    const k = (f - U.walk) / (U.hug - U.walk); A.forcePose = (f >> 3) % 2 ? 'walk' : 'stance'; A.x = lerp(A.x, D.x - dir * 70, 0.035);
+    c.zoom = lerp(c.zoom, 1.3, 0.05); c.camX = lerp(c.camX, (A.x + D.x) / 2, 0.06); c.camY = lerp(c.camY, GROUND - 150, 0.06); c.burn = 0.5 + 0.5 * Math.sin(f * 0.15);
+  }
+  for (const b of U.blows) {
+    if (f === b - 6) D.forcePose = POSES.jab_w ? 'jab_w' : 'stance';
+    if (f === b) { D.forcePose = 'jab'; A.flash = 4; A.hitShake = 6; Sound.play('hit', 2); FX.hitSpark(A.x + dir * 20, A.y - 140, 2, '#ffffff'); FX.wtext(A.x, A.y - 230, '...', { size: 22, color: '#ffffff', stroke: ENR, life: 18 }); }
+    if (f === b + 8) D.forcePose = 'stance';
+  }
+  // 3 the embrace
+  if (f === U.hug) { A.forcePose = 'hug'; A.x = D.x - dir * 50; D.forcePose = 'hit'; Sound.play('fire'); FX.shakeIt(8); BT.say(A, 'Burn with me.', 40); }
+  if (f >= U.hug && f < U.punch) { c.hug = Math.min(1, c.hug + 0.06); if (f % 2) enFlame(D.x + rand(-30, 30), D.y - rand(40, 180), 3, 2, 1.3); D.forcePose = (f >> 2) % 2 ? 'hit' : 'hit2'; }
+  // 4 the last Fire Punch + pillar
+  if (f === U.wind) { A.forcePose = 'punch_w'; A.x = D.x - dir * 90; c.hug = 0; }
+  if (f === U.punch) {
+    A.forcePose = 'punch'; BT.scriptHit(A, D, U.dmg, { str: 4, sfx: 'fire' }); A.enSelf = true; A.hp = Math.max(1, A.hp - A.maxHp * U.cost); A.heat = EN_CFG.heat.max;
+    FX.impactFrame(4); FX.shakeIt(24); Sound.play('explosion'); Sound.play('impactBig'); c.flash = 1;
+  }
+  if (f >= U.pillar && f < U.pose + 20) { c.pillar = Math.min(1, c.pillar + 0.12); D.x = lerp(D.x, D.x + dir * 2, 1); D.y = Math.max(GROUND - 200, D.y - 6); D.forcePose = 'hit2'; }
+  if (f >= U.pose) { c.red = Math.max(0, c.red - 0.05); c.fire = Math.max(0, c.fire - 0.06); c.pillar = Math.max(0, c.pillar - 0.05); }
+  if (f === U.pose) { A.forcePose = 'stance'; }
+  if (f === U.say) BT.say(A, 'Still burning.', 30);
+  c.flash = Math.max(0, c.flash - 0.05);
+  if (f >= U.end) { FX.darkTarget = 0; BT.release(D, dir * 5, -4); return true; }
+};
+function enUltBg(g, c) {
+  if (c.red <= 0.005) return;
+  const T = c.f;
+  g.save(); g.fillStyle = `rgba(20,4,2,${0.85 * c.red})`; g.fillRect(0, 0, W, H);
+  const gr = g.createLinearGradient(0, H, 0, H * 0.3); gr.addColorStop(0, `rgba(255,80,20,${0.45 * c.red})`); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 18; i++) { const x = (i * 97 + T * (1 + (i % 3))) % W, y = H - ((T * (2 + i % 4) + i * 53) % H); g.fillStyle = `rgba(255,${120 + (i % 3) * 40},40,${0.35 * c.red})`; g.fillRect(x, y, 3, 3); }
+  g.restore();
+}
+function enUltFg(g, c) {
+  const cam = BT && BT.cam; if (!cam) return;
+  const A = c.A, D = c.D, T = c.f;
+  g.save(); cam.apply(g);
+  if (c.fire > 0.01) {   // the giant flame around him
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) enTongue(g, A.x + (i - 3) * 16, GROUND, (5.5 - Math.abs(i - 3) * 1.1) * c.fire, T * 0.25 + i * 1.3, 0.55);
+    g.restore();
+    if (c.burn > 0) {   // skin burns away and grows back: glowing cracks over the body
+      g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(255,200,80,${0.6 * c.burn})`; g.lineWidth = 2;
+      for (let i = 0; i < 6; i++) { const y = A.y - 40 - i * 28; g.beginPath(); g.moveTo(A.x - 16, y); g.lineTo(A.x - 4, y - 8 + (i % 2) * 6); g.lineTo(A.x + 8, y + 2); g.lineTo(A.x + 18, y - 6); g.stroke(); }
+      g.restore();
+    }
+  }
+  if (c.hug > 0.01) { g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) enTongue(g, D.x + (i - 2) * 18, GROUND, 4 * c.hug, T * 0.3 + i, 0.6); g.restore(); }
+  if (c.pillar > 0.01) {
+    const x = D.x, w = 70 * c.pillar;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const gr = g.createLinearGradient(x - w, 0, x + w, 0); gr.addColorStop(0, 'rgba(255,60,10,0)'); gr.addColorStop(0.3, `rgba(255,90,20,${0.8 * c.pillar})`); gr.addColorStop(0.5, `rgba(255,230,140,${0.95 * c.pillar})`); gr.addColorStop(0.7, `rgba(255,90,20,${0.8 * c.pillar})`); gr.addColorStop(1, 'rgba(255,60,10,0)');
+    g.fillStyle = gr; g.fillRect(x - w, GROUND - 2000, w * 2, 2000);
+    for (let i = 0; i < 5; i++) enTongue(g, x + (i - 2) * 26, GROUND, 6 * c.pillar, T * 0.4 + i, 0.6);
+    g.restore();
+  }
+  g.restore();
+  if (c.bars > 0.01) { g.fillStyle = '#000'; g.fillRect(0, 0, W, 52 * c.bars); g.fillRect(0, H - 52 * c.bars, W, 52 * c.bars); }
+  if (c.flash > 0.01) { g.save(); g.globalAlpha = c.flash * 0.6; g.fillStyle = '#ffe2b0'; g.fillRect(0, 0, W, H); g.restore(); }
+}
+
 // ===================== SIX SPECIALS FOR THE CLASSIC FIGHTERS =====================
 // Every fighter now has the full six-slot layout: SP1, ↓→SP1, ↓←SP1, SP2, ↓→SP2, ↓↓SP2.
 // The six classics (Kazuma, Yoru, Sera, Goro, Frog Trinity, Tetsumichi) get a ↓→SP2, Nue's human form gets a ↓↓SP2.
@@ -18517,6 +18886,7 @@ const BALANCE = {
   haze:    { dmg: 1.25, hp: 1050 },
   teke:    { dmg: 0.84, hp: 900 },
   sayo:    { dmg: 1.0, hp: 1000 },
+  enji: { dmg: 0.86, hp: 1000 },
   tsubaki: { dmg: 0.92, hp: 930 },
   // HAUNTED FOUR: one entry per rolled form (key haunted_<form>)
   haunted_bear:    { dmg: 1.0, hp: 1000 },
@@ -18559,7 +18929,7 @@ const THROW_STYLE = {
   saint: ['spin', 'CRIMSON WALTZ'], borgar: ['slam', 'ANVIL DROP'], buzzu: ['knee', 'CHAIN RIP'], reika: ['knee', 'ICE KNEE'],
   yamika: ['blast', 'SEALED PALM'], lunaria: ['toss', 'MOON TOSS'], honored: ['blast', 'RED REPEL'], hollow: ['slam', 'HOLLOW CRUSH'],
   kanae: ['knee', 'UGLY KNEE'], tokine: ['spin', 'CLOCK HAND'], aimi: ['toss', 'LOVE TOSS'], hachi: ['slam', 'TALL SHADOW'],
-  kuchi: ['knee', 'SNIP & KICK'], jackpot: ['spin', 'HOUSE SPIN'], haze: ['blast', 'SMOKE RING'], teke: ['slam', 'RAILWAY DRAG'], haunted: ['slam', 'SHOW\'S OVER'], sayo: ['spin', 'STENCIL SPIN'], tsubaki: ["spin", "BAT SPIN"],
+  kuchi: ['knee', 'SNIP & KICK'], jackpot: ['spin', 'HOUSE SPIN'], haze: ['blast', 'SMOKE RING'], teke: ['slam', 'RAILWAY DRAG'], haunted: ['slam', 'SHOW\'S OVER'], sayo: ['spin', 'STENCIL SPIN'], enji: ["slam", "ASH SLAM"], tsubaki: ["spin", "BAT SPIN"],
 };
 function throwMove() {
   return {
@@ -23583,6 +23953,12 @@ tsubaki: [   // black outfit + silver hair (greys), red accents
     { n: 'VIOLET HUNT', rules: [{ grey: 'only', l: [0.03, 0.3], hue: 275, ss: 0.4, lm: 1.6 }, { h: [340, 20], hue: 290, s: 1.2 }] },
     { n: 'CRIMSON QUEEN', glow: '#ff2a3a', rules: [{ grey: 'only', l: [0.03, 0.3], hue: 352, ss: 0.6, lm: 1.5 }, { h: [340, 20], hue: 48, s: 1.3, la: 0.06 }] },
   ],
+  enji: [   // brown coat + grey hair (greys/browns), red scarf + flames
+    { n: 'BLUE FLAME', rules: [{ h: [345, 50], hue: 205, s: 1.2 }] },
+    { n: 'CINDER', rules: [{ h: [0, 360], s: 0.45, lm: 0.85 }] },
+    { n: 'GREEN PYRE', rules: [{ h: [345, 50], hue: 120, s: 1.1 }] },
+    { n: 'WHITE HEAT', glow: '#ffe2a0', rules: [{ h: [345, 50], hue: 48, s: 0.8, la: 0.12 }, { grey: 'only', l: [0.03, 0.4], lm: 2.2 }] },
+  ],
     haunted: [   // hue rules that work on all four forms (brown / purple / yellow / red fur)
     { n: 'WITHERED', rules: [{ h: [0, 360], s: 0.55, lm: 0.82 }] },
     { n: 'NIGHTMARE', rules: [{ grey: 'also', l: [0.03, 0.4], hue: 270, ss: 0.3, lm: 0.7 }, { h: [0, 360], s: 1.15, lm: 0.72 }] },
@@ -24338,6 +24714,7 @@ const ARC = {
     head(g, r, c, R) { if (R.mono) return; syBow(g, 0.86 * r, -0.86 * r, 0.2 * r, c.kp, 0.3); },
   },
   tsubaki: { n: 'SCHOOL NIGHT', jp: '夜の学校', pal: { jacket: '#2a3a5e', top: '#2a3a5e', uarm: '#2a3a5e', farm: '#2a3a5e', tail: '#22304e', tail2: '#3a4a6e', jacket2: '#5a6a8e', shirt: '#e8e8f0', belt: '#ffd84a', cuff: '#ffd84a', clip: '#ffd84a' } },
+  enji: { n: 'SNOWBOUND', jp: '雪原', pal: { coat: '#e8e4dc', coat2: '#b8b0a4', top: '#e8e4dc', scarf: '#2a6ad8', scarf2: '#1a4a9a', belt: '#6a4a30', leg: '#4a4a5a' } },
 };
 
 // ---------------- registration: slot 5 for every fighter ----------------
@@ -25198,6 +25575,7 @@ const TITLE_TOP = {
   hachi: ['EIGHT FEET OF DREAD', '八尺の恐怖'], kuchi: ['AM I PRETTY?', '私、きれい？'], jackpot: ['THE HOUSE ALWAYS WINS', '胴元は必ず勝つ'],
   haze: ['ZERO VISIBILITY', '視界ゼロ'], teke: ['THE LAST TRAIN', '最終電車'], haunted: ['THEY ALWAYS COME BACK', '彼らは必ず戻る'],
   sayo: ['NO REGRETS, ONLY INK', '後悔なき墨'],
+  enji: ["THE FIRE THAT NEVER DIES", "消えぬ炎"],
   tsubaki: ["THE GRINNING NIGHTMARE", "嗤う悪夢"],
 };
 function masteryTitle(ch, lv) { lv = clamp(lv | 0, 1, 10); return lv >= 10 ? (TITLE_TOP[ch.id] || ['SOUL BREAKER', '魂砕き']) : TITLE_GEN[lv - 1]; }
@@ -25468,6 +25846,12 @@ cosAdd('tsubaki', { c: '#e8233a', c2: '#e9ecf4', pt: 'spark', snd: 'bats' }, P =
     mk('HANGING AROUND', 'ぶら下がり', TPL.drop(P, 'dive', 'laugh'), { line: 'Peekaboo~' })],
   w: [mk('AHAHAHA', 'あはは', TPL.poses(P, ['laugh', ['victory', F => { CFX.snd('bats'); CFX.burst(F, P.c, 14, 8, 150); }], 'laugh'], null, { step: 30 }), { line: 'Too slow. Way too slow.' }),
     mk('KNIFE TOSS', 'ナイフ投げ', TPL.poses(P, ['whip_w', ['whip', F => CFX.snd('slash')], 'victory'], null, { step: 28 }), { loop: [ambient('spark', P.c, 14, 60, 220, 2)] })],
+}));
+cosAdd('enji', { c: '#ff5a1e', c2: '#ffc23a', pt: 'ember', snd: 'fire' }, P => ({
+  i: [mk('STILL BURNING', 'まだ燃える', TPL.charge(P, 'kneel', 'roar', 'stance'), { line: 'I can\'t die. So I\'ll keep burning.' }),
+    mk('WALK OF ASH', '灰の歩み', TPL.walk(P, 'punch', 'stance', {}), { line: 'Let\'s get this over with.' })],
+  w: [mk('UNDYING', '不死', TPL.poses(P, ['kneel', ['roar', F => { CFX.snd('fire'); CFX.burst(F, P.c, 18, 10, 160, 'ember'); }], 'victory'], null, { step: 32 }), { line: 'Still breathing. Still burning.' }),
+    mk('FIRE PUNCH', '炎拳', TPL.combo(P, ['m:L', 'm:M', 'm:sp1'], 'victory'), { loop: [ambient('ember', P.c, 14, 60, 220, 2)] })],
 }));
 cosAdd('haunted', { c: '#ffc24a', c2: '#ff3a3a', pt: 'spark', snd: 'servo' }, P => ({
   i: [mk('AFTER HOURS', '閉店後', TPL.poses(P, ['slump', ['twitch', F => { CFX.snd('creak'); }], ['intro', F => CFX.snd('servo')], 'stance'], null, { step: 34 }), { line: '...the show starts at midnight.' }),
@@ -26306,6 +26690,7 @@ const COMBO_BOOK = {"kazuma":[["",[["EASY","L → M → H → SP1 (Blazing Knuck
 "haunted":[["BARNABY · ALL-ROUNDER",[["EASY","M → H → SP2 (Showstopper Stomp)",21,3,""],["MEDIUM","L → L → L → M → H → SP2 (Showstopper Stomp)",23,6,""],["HARD","L → M → L+H → hold ↑ → L (air) → M (air) → H (air)",23,6,"not vs Borgar / Buzzu"],["SOUL","L → L → M → H → ↓↓SP2 (Nightmare Pulse) → SP1+SP2 (The Golden Springlock)",46,13,"cinematic"]]],["RIFF · GRAPPLER",[["EASY","M → H → ↓→SP2 (Guitar Smash)",27,3,"armored finisher"],["MEDIUM","L → L → M → H → ↓→SP2 (Guitar Smash)",28,5,""],["HARD","L → M → L+H → hold ↑ → L (air) → M (air) → H (air)",25,6,"not vs Borgar / Buzzu"],["SOUL","L → L → L → M → H → SP1+SP2 (The Golden Springlock)",44,13,"cinematic"]]],["SUNNY · ZONER",[["EASY","M → H → ↓←SP1 (Cupcake Hunt)",19,3,"cupcake in hand"],["MEDIUM","L → L → M → H → SP2 (Kitchen Nightmare)",21,6,""],["HARD","L → M → L+H → hold ↑ → L (air) → M (air) → H (air)",22,6,"not vs Borgar / Buzzu"],["SOUL","L → L → M → H → SP1+SP2 (The Golden Springlock)",45,12,"cinematic"]]],["RUSTY · RUSHDOWN",[["EASY","M → H → ↓↓SP2 (Jumpscare)",24,3,""],["MEDIUM","L → L → M → H → SP1 (Pirate Charge) → SP1 (Plunder)",23,6,""],["HARD","L → M → L+H → hold ↑ → L (air) → M (air) → H (air)",21,6,"not vs Borgar / Buzzu"],["SOUL","L → L → M → H → SP1 (Pirate Charge) → SP1 (Plunder) → SP1+SP2 (The Golden Springlock)",47,14,"cinematic"]]]],
 "haze":[["",[["EASY","L → M → H → SP1 (Nicotine Rush)",18,4,"any range"],["MEDIUM","L → L → M → H → SP2 (Heavy Hit)",24,5,"huge knockback · wall splat"],["HARD","M → L+H → hold ↑ → M → H (air)",20,4,"hits everyone"],["SOUL","L → L → L → M → H → SP1+SP2 (Zero Visibility)",41,15,""]]],["SMOKE",[["HOTBOX","in his Hotbox: L → M → H → SP2 (Heavy Hit, fast pull)",24,4,"they are slowed inside"],["COUGH","foe coughs in his smoke → L → M → H → SP2",24,4,"stand still unguarded = cough"],["STEP","foe in smoke: ↓←SP1 (Smoke Step) → L (Vapor Kick)",5,1,"he steps out behind them"]]]],
 "tsubaki":[["",[["EASY","L → M → H → SP1 (Wing Rend)",18,0,"dash-cut, side switch"],["MEDIUM","L → L → L → M → H → SP1",19,0,""],["MEDIUM","L → M → H → SP1 → SP1 (Second Bite)",24,0,"needs HUNGER (50+ Bloodlust)"],["HARD","L → M → L+H → hold ↑ → L → M → H (air)",18,0,""],["SOUL","L → L → M → H → SP1 → SP1+SP2",43,0,""]]]],
+"enji":[["",[["EASY","L → M → H → SP1 (Fire Punch)",22,0,"wall splat in the corner"],["MEDIUM","L → L → M → H → SP1",22,0,""],["MEDIUM","L → M → H → ↓→SP1 (Ember Rush)",22,0,"costs 3% HP, +20 HEAT"],["HARD","M → L+H → hold ↑ → M → H (air)",19,0,""],["SOUL","L → L → M → H → SP1 → SP1+SP2",44,0,"more with HEAT"]]]],
 "sayo":[["",[["EASY","L → M → H → SP1 (Ink Shot)",19,4,"any range, leaves a mark"],["MEDIUM","L → L → L → M → H → SP2 (Rainbow Rush)",22,9,"+1 star per mark"],["MEDIUM","L → M → H → ↓→SP2 (Permanent Ink)",20,4,"H leaves the mark"],["HARD","M → L+H → hold ↑ → M → H (air)",21,4,"hits everyone"],["SOUL","L → L → M → H → SP2 → SP1+SP2 (No Regrets, Only Ink)",47,10,""]]]],
 "kuchi":[["",[["EASY","L → M → H → SP1",20,0,""],["MEDIUM","L → L → L → M → H → ↓→SP1",21,0,""],["HARD","L → M → L+H → hold ↑ → L → M → H (air)",23,0,"not vs Borgar / Buzzu"],["SOUL","L → L → L → M → H → ↓→SP1 → SP1+SP2",34,0,""]]]]};
 
@@ -26579,6 +26964,10 @@ tsubaki: { riv: 'aimi',
     pre: [{ s: null, t: 'A rooftop at midnight. Someone is laughing far too loudly for this hour.' }, { s: 'p', t: 'A tournament full of strong people? Ahaha! Finally, toys that don\'t break right away.' }],
     vs: [{ s: 'r', t: 'You smile a lot for someone covered in red.' }, { s: 'p', t: 'Says you! I like you already. Let\'s see which one of us is crazier.' }, { s: 'r', t: 'Don\'t get between me and the one I love.' }, { s: 'p', t: 'Then dance with me first~' }],
     end: [{ s: null, t: 'Nobody could keep up with her. Most of them never even saw her move.' }, { s: 'p', t: 'Is that it? Aww. I was just getting hungry.' }, { s: null, t: 'She swung her knives on their chain, whistled a little tune and vanished into the night. Somewhere, a bat laughed back.' }] },
+  enji: { riv: 'borgar',
+    pre: [{ s: null, t: 'A frozen wasteland. In the middle of the snow, something has been burning for years.' }, { s: 'p', t: 'A tournament? ...Fine. Maybe one of them can finally put me out.' }],
+    vs: [{ s: 'r', t: 'Ha! A man made of fire. My stone skin will not melt.' }, { s: 'p', t: 'Everything melts. I just have to keep going.' }, { s: 'r', t: 'Then come! Let the mountain test the flame!' }],
+    end: [{ s: null, t: 'Nobody could put him out. Every fighter fell, one after another.' }, { s: 'p', t: 'Still burning. ...Guess I keep walking.' }, { s: null, t: 'He left a trail of melted snow behind him, all the way to the horizon. The fire never went out.' }] },
     haze: { riv: 'yoru',
     pre: [{ s: 'p', t: 'A tournament of the strongest fighters? ...Sounds exhausting.' }, { s: 'p', t: 'Whatever. Nothing better to do tonight.' }],
     vs: [{ s: 'r', t: 'You hide in smoke. I live in shadow. Your tricks will not work on me.' }, { s: 'p', t: 'Shadow needs light to exist, right? Smoke doesn\'t need anything.' }, { s: 'r', t: 'Then I will cut through it.' }, { s: 'p', t: 'Sure. Try not to breathe.' }],
@@ -27291,7 +27680,7 @@ function tagReady(bt, i) {
 // marks / debuffs a fighter put on the opponent; cleared when that fighter leaves the field
 function tagClearMarks(O) {
   if (!O) return;
-  const zero = ['bleedN', 'bleedT', 'markT', 'cmdT', 'graspT', 'chainT', 'infFreezeT', 'hlwMarkT', 'sealT', 'kanPactT', 'kanPactN', 'tokStopT', 'tokSlowT', 'hachiMarkT', 'kuFearT', 'slowT', 'hzCough', 'hzCoughCd', 'hzBlindT'];
+  const zero = ['bleedN', 'bleedT', 'markT', 'cmdT', 'graspT', 'chainT', 'infFreezeT', 'hlwMarkT', 'sealT', 'kanPactT', 'kanPactN', 'tokStopT', 'tokSlowT', 'hachiMarkT', 'kuFearT', 'slowT', 'hzCough', 'hzCoughCd', 'hzBlindT', 'enBurnT'];
   for (const k of zero) if (O[k]) O[k] = 0;
   for (const k of ['bleedBy', 'markBy', 'hlwMarkBy', 'sealBy', 'kanPactBy', 'hachiBy', 'sealK', 'sealK2', 'chainPull']) if (O[k]) O[k] = null;
   if (O.hachiHid) { O.hachiHid = false; O.hidden = false; }
@@ -28016,6 +28405,7 @@ const FCLASSES = {
 };
 const FCLASS_ORDER = ['rushdown', 'zoner', 'grappler', 'trickster', 'control', 'allround'];
 const FIGHTER_CLASS = {
+  enji: 'grappler',
   tsubaki: 'rushdown',
   kazuma: 'allround', honored: 'allround', haunted: 'allround', sayo: 'allround',
   yoru: 'rushdown', buzzu: 'rushdown', saint: 'rushdown', aimi: 'rushdown', kuchi: 'rushdown',
@@ -28111,7 +28501,7 @@ const SURV_CFG = {
   survival: { name: 'SURVIVAL', jp: 'サバイバル', heal: 0.15, perfect: 0.10, bossEvery: 10, desc: 'Endless one-round fights. Your HP carries over, each win heals a little. How far can you go?' },
   boss: { name: 'BOSS RUSH', jp: 'ボスラッシュ', heal: 0.30, perfect: 0.10, n: 7, hpMul: 1.5, dmgMul: 1.2, desc: 'Seven powered-up bosses in a row on HARD. Beat them all as fast as you can.' },
 };
-const SURV_BOSS_POOL = ['saint', 'lunaria', 'kuchi', 'hachi', 'tokine', 'yamika', 'reika', 'buzzu', 'jackpot', 'haze', 'teke', 'haunted', 'sayo', 'tsubaki'];
+const SURV_BOSS_POOL = ['saint', 'lunaria', 'kuchi', 'hachi', 'tokine', 'yamika', 'reika', 'buzzu', 'jackpot', 'haze', 'teke', 'haunted', 'sayo', 'enji', 'tsubaki'];
 const SURV_BOSS_FINAL = ['honored', 'hollow'];
 Object.assign(CLOUD_ERR, { BAD_SCORE: 'Score rejected by the server.', BAD_MODE: 'Score rejected by the server.' });
 const survFmt = f => { const s = Math.floor(f / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -28636,7 +29026,7 @@ class TrialBattle extends Battle {
 }
 
 // generated by tests/gen_trials.js (bot-verified) — COMBO TRIALS per fighter
-const COMBO_TRIALS = {"kazuma":[{"tier":"BASICS","seq":["L","M","H"],"dmg":171,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondBlaze"],"dmg":283,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":238,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":533,"hits":20}],"jackpot":[{"tier":"BASICS","seq":["L","M","H"],"dmg":172,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":225,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":248,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":240,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":293,"hits":14}],"yoru":[{"tier":"BASICS","seq":["L","M","H"],"dmg":153,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":219,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","shadowReturn"],"dmg":245,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":196,"hits":4},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":611,"hits":15}],"sera":[{"tier":"BASICS","seq":["L","M","H"],"dmg":182,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":272,"hits":5},{"tier":"MEDIUM","seq":["L","L","M","H","sp2d"],"dmg":275,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":253,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":349,"hits":15}],"goro":[{"tier":"BASICS","seq":["L","M","H"],"dmg":167,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1","oniToss"],"dmg":279,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":230,"hits":6},{"tier":"SOUL","seq":["ult"],"dmg":323,"hits":3}],"frogs":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":252,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":270,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":198,"hits":6},{"tier":"SOUL","seq":["M","H","sp2f","ult"],"dmg":481,"hits":15}],"conductor":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","throughTrain"],"dmg":222,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":197,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2f","ult"],"dmg":446,"hits":8}],"cardmaster":[{"tier":"BASICS","seq":["L","M","H"],"dmg":152,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":214,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":219,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":209,"hits":6},{"tier":"SOUL","seq":["L","M","H","sp2f","ult"],"dmg":567,"hits":18}],"nue":[{"tier":"BASICS","seq":["L","M","H"],"dmg":141,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2d"],"dmg":201,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":196,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":487,"hits":22}],"saint":[{"tier":"BASICS","seq":["L","M","H"],"dmg":114,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":151,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondFang"],"dmg":178,"hits":6},{"tier":"HARD","seq":["M","sp1f","sp2d"],"dmg":111,"hits":3},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":365,"hits":15}],"borgar":[{"tier":"BASICS","seq":["L","M","H"],"dmg":162,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":256,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2f"],"dmg":256,"hits":5},{"tier":"HARD","seq":["M","counter","jM","jH"],"dmg":216,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","counter","ult"],"dmg":484,"hits":13}],"buzzu":[{"tier":"BASICS","seq":["L","M","H"],"dmg":137,"hits":4},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":156,"hits":10},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":180,"hits":12},{"tier":"HARD","seq":["L","M","H","sp1","sp1f"],"dmg":163,"hits":11},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":428,"hits":19}],"reika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":185,"hits":3},{"tier":"EASY","seq":["L","M","H","counter"],"dmg":250,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","counter"],"dmg":262,"hits":8},{"tier":"HARD","seq":["L","M","sp1f","H","counter"],"dmg":254,"hits":7},{"tier":"SOUL","seq":["L","L","L","M","H","sp1f","ult"],"dmg":556,"hits":15}],"yamika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":216,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":234,"hits":6},{"tier":"HARD","seq":["sp2f","H","sp1"],"dmg":223,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":483,"hits":12}],"lunaria":[{"tier":"BASICS","seq":["L","M","H"],"dmg":178,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":268,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2"],"dmg":272,"hits":5},{"tier":"HARD","seq":["counter","H","sp1"],"dmg":204,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","counter","ult"],"dmg":541,"hits":15}],"honored":[{"tier":"BASICS","seq":["L","M","H"],"dmg":217,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":310,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":318,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":303,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2","ult"],"dmg":594,"hits":18}],"hollow":[{"tier":"BASICS","seq":["L","M","H"],"dmg":209,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":259,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":278,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":268,"hits":4},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":535,"hits":13}],"kanae":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":292,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":294,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":552,"hits":12}],"tokine":[{"tier":"BASICS","seq":["L","M","H"],"dmg":189,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":230,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":249,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":264,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":515,"hits":20}],"aimi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":229,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","dashShot"],"dmg":270,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":247,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":454,"hits":8}],"hachi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":205,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":258,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":276,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":286,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":350,"hits":7}],"kuchi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":214,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["M","H","sp1","ult"],"dmg":302,"hits":15}],"haze":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":227,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":250,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":513,"hits":15}],"teke":[{"tier":"BASICS","seq":["L","M","H"],"dmg":135,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":162,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","rushSlash"],"dmg":196,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":188,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":366,"hits":10}],"haunted":[{"tier":"BASICS","seq":["L","M","H"],"dmg":165,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":218,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":229,"hits":6},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":455,"hits":11}],"sayo":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":192,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":209,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":467,"hits":10}],"tsubaki":[{"tier":"BASICS","seq":["L","M","H"],"dmg":124,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":181,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":193,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":181,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":427,"hits":7}]};
+const COMBO_TRIALS = {"kazuma":[{"tier":"BASICS","seq":["L","M","H"],"dmg":171,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondBlaze"],"dmg":283,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":238,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":533,"hits":20}],"jackpot":[{"tier":"BASICS","seq":["L","M","H"],"dmg":172,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":225,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":248,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":240,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":293,"hits":14}],"yoru":[{"tier":"BASICS","seq":["L","M","H"],"dmg":153,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":219,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","shadowReturn"],"dmg":245,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":196,"hits":4},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":611,"hits":15}],"sera":[{"tier":"BASICS","seq":["L","M","H"],"dmg":182,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":272,"hits":5},{"tier":"MEDIUM","seq":["L","L","M","H","sp2d"],"dmg":275,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":253,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":349,"hits":15}],"goro":[{"tier":"BASICS","seq":["L","M","H"],"dmg":167,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1","oniToss"],"dmg":279,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":230,"hits":6},{"tier":"SOUL","seq":["ult"],"dmg":323,"hits":3}],"frogs":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":252,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":270,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":198,"hits":6},{"tier":"SOUL","seq":["M","H","sp2f","ult"],"dmg":481,"hits":15}],"conductor":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","throughTrain"],"dmg":222,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":197,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2f","ult"],"dmg":446,"hits":8}],"cardmaster":[{"tier":"BASICS","seq":["L","M","H"],"dmg":152,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":214,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":219,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":209,"hits":6},{"tier":"SOUL","seq":["L","M","H","sp2f","ult"],"dmg":567,"hits":18}],"nue":[{"tier":"BASICS","seq":["L","M","H"],"dmg":141,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2d"],"dmg":201,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":196,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":487,"hits":22}],"saint":[{"tier":"BASICS","seq":["L","M","H"],"dmg":114,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":151,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondFang"],"dmg":178,"hits":6},{"tier":"HARD","seq":["M","sp1f","sp2d"],"dmg":111,"hits":3},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":365,"hits":15}],"borgar":[{"tier":"BASICS","seq":["L","M","H"],"dmg":162,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":256,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2f"],"dmg":256,"hits":5},{"tier":"HARD","seq":["M","counter","jM","jH"],"dmg":216,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","counter","ult"],"dmg":484,"hits":13}],"buzzu":[{"tier":"BASICS","seq":["L","M","H"],"dmg":137,"hits":4},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":156,"hits":10},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":180,"hits":12},{"tier":"HARD","seq":["L","M","H","sp1","sp1f"],"dmg":163,"hits":11},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":428,"hits":19}],"reika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":185,"hits":3},{"tier":"EASY","seq":["L","M","H","counter"],"dmg":250,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","counter"],"dmg":262,"hits":8},{"tier":"HARD","seq":["L","M","sp1f","H","counter"],"dmg":254,"hits":7},{"tier":"SOUL","seq":["L","L","L","M","H","sp1f","ult"],"dmg":556,"hits":15}],"yamika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":216,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":234,"hits":6},{"tier":"HARD","seq":["sp2f","H","sp1"],"dmg":223,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":483,"hits":12}],"lunaria":[{"tier":"BASICS","seq":["L","M","H"],"dmg":178,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":268,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2"],"dmg":272,"hits":5},{"tier":"HARD","seq":["counter","H","sp1"],"dmg":204,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","counter","ult"],"dmg":541,"hits":15}],"honored":[{"tier":"BASICS","seq":["L","M","H"],"dmg":217,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":310,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":318,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":303,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2","ult"],"dmg":594,"hits":18}],"hollow":[{"tier":"BASICS","seq":["L","M","H"],"dmg":209,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":259,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":278,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":268,"hits":4},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":535,"hits":13}],"kanae":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":292,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":294,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":552,"hits":12}],"tokine":[{"tier":"BASICS","seq":["L","M","H"],"dmg":189,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":230,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":249,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":264,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":515,"hits":20}],"aimi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":229,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","dashShot"],"dmg":270,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":247,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":454,"hits":8}],"hachi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":205,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":258,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":276,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":286,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":350,"hits":7}],"kuchi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":214,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["M","H","sp1","ult"],"dmg":302,"hits":15}],"haze":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":227,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":250,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":513,"hits":15}],"teke":[{"tier":"BASICS","seq":["L","M","H"],"dmg":135,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":162,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","rushSlash"],"dmg":196,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":188,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":366,"hits":10}],"haunted":[{"tier":"BASICS","seq":["L","M","H"],"dmg":165,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":218,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":229,"hits":6},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":455,"hits":11}],"sayo":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":192,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":209,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":467,"hits":10}],"tsubaki":[{"tier":"BASICS","seq":["L","M","H"],"dmg":124,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":181,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":193,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":181,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":427,"hits":7}],"enji":[{"tier":"BASICS","seq":["L","M","H"],"dmg":148,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":222,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1"],"dmg":225,"hits":5},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":191,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":438,"hits":7}]};
 
 // ===================== TOURNAMENT (title → FIGHT ◀ TOURNAMENT ▶) =====================
 // Local single-elimination bracket for 4–8 entrants on one device. Each entrant is a human (picks a
