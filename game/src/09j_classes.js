@@ -10,6 +10,7 @@ const FCLASSES = {
 };
 const FCLASS_ORDER = ['rushdown', 'zoner', 'grappler', 'trickster', 'control', 'allround'];
 const FIGHTER_CLASS = {
+  hibi: 'allround',
   mobius: 'trickster',
   kosei: 'allround',
   enji: 'grappler',
