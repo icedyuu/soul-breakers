@@ -383,6 +383,12 @@ const Sound = (() => {
     // rainbow shimmer, star pops, tattoo mark tick, mark detonation, spider-lily roots + bloom
     syBuzz(v = 1) { for (let i = 0; i < 9; i++) osc('square', 118 + (i % 2) * 6, 112, 0.028, 0.035 * v, i * 0.034); osc('sawtooth', 236, 230, 0.3, 0.018 * v); noise(0.3, 0.03 * v, 'bandpass', 2400, 2200, 3); },
     syInk(v = 1) { noise(0.22, 0.24 * v, 'lowpass', 1600, 260, 1.2); osc('sine', 300, 90, 0.16, 0.12 * v); for (let i = 0; i < 3; i++) osc('sine', 700 + i * 260, 300 + i * 90, 0.05, 0.05 * v, 0.04 + i * 0.05); },
+    // ZAHIR: the Commanding Voice (layered low command + ring) and the ult hush (music drops away for ~3 s)
+    zhVoice(v = 1) { osc('sawtooth', 110, 92, 0.42, 0.1 * v); osc('sawtooth', 220, 186, 0.4, 0.05 * v, 0.005); osc('sine', 55, 48, 0.5, 0.22 * v); noise(0.3, 0.12 * v, 'bandpass', 700, 400, 2); osc('sine', 1760, 1700, 0.6, 0.03 * v, 0.08, 0.7); },
+    zhHush(v = 1) {
+      if (musG && ac) { const t = ac.currentTime, g0 = musG.gain.value || 1, G = musG.gain, d = 1 + 2.4 * v; G.cancelScheduledValues(t); G.setValueAtTime(g0, t); G.linearRampToValueAtTime(0.0001, t + 0.5); G.setValueAtTime(0.0001, t + d); G.linearRampToValueAtTime(g0, t + d + 1.2); }
+      osc('sine', 880, 870, 1.6, 0.02 * v, 0, 0.8); noise(1.6, 0.04 * v, 'highpass', 3000, 5000, 0.6, 0, 0.8);
+    },
     syChime(v = 1) { [1047, 1319, 1568, 2093].forEach((f, i) => osc('triangle', f, f, 0.35, 0.05 * v, i * 0.06, 0.7)); osc('sine', 3136, 3136, 0.5, 0.025 * v, 0.24, 0.8); },
     syMew(v = 1) { osc('sine', 820, 1320, 0.12, 0.09 * v); osc('sine', 1320, 700, 0.22, 0.08 * v, 0.12); osc('sine', 1335, 690, 0.22, 0.03 * v, 0.125); osc('triangle', 2600, 2500, 0.08, 0.02 * v, 0.02, 0.6); },
     syRainbow(v = 1) { for (let i = 0; i < 7; i++) osc('triangle', 660 * Math.pow(1.122, i), 680 * Math.pow(1.122, i), 0.14, 0.045 * v, i * 0.04, 0.7); noise(0.4, 0.05 * v, 'highpass', 6000, 9000, 1, 0, 0.6); },
@@ -470,7 +476,7 @@ const Sound = (() => {
   };
   // ultimate start: one shared riser + an element "colour" per fighter
   const ULT_FLAVOR = { kazuma: 'fire', saint: 'holy', sera: 'storm', goro: 'earth', yoru: 'void', frogs: 'water', conductor: 'steel', cardmaster: 'rune', nue: 'beast',
-    borgar: 'earth', buzzu: 'steel', reika: 'blood', yamika: 'void', lunaria: 'holy', honored: 'void', hollow: 'blood', remnant: 'blood', fragment: 'void', kanae: 'steel', tokine: 'time', aimi: 'love', hachi: 'po', kuchi: 'cut', jackpot: 'gold', haze: 'smoke', teke: 'rail', haunted: 'spring', sayo: 'ink', tsubaki: 'blood', enji: 'fire', kosei: 'steel', mobius: 'void', hibi: 'rune' };
+    borgar: 'earth', buzzu: 'steel', reika: 'blood', yamika: 'void', lunaria: 'holy', honored: 'void', hollow: 'blood', remnant: 'blood', fragment: 'void', kanae: 'steel', tokine: 'time', aimi: 'love', hachi: 'po', kuchi: 'cut', jackpot: 'gold', haze: 'smoke', teke: 'rail', haunted: 'spring', sayo: 'ink', tsubaki: 'blood', enji: 'fire', kosei: 'steel', mobius: 'void', hibi: 'rune', zahir: 'time' };
   S.ultStart = (id) => {
     riser(0.85, 90, 520, 0.12);
     osc('sine', 45, 90, 0.9, 0.35, 0, 0.3);
@@ -20073,6 +20079,477 @@ function hbUltFg(g, c) {
   if (c.flash > 0.01) { g.save(); g.globalAlpha = c.flash * 0.6; g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.restore(); }
 }
 
+// ============================ ZAHIR — THE DESERT SEER ============================
+// Original technical counter / mix-up fighter (#32). A young desert warrior who sees a few seconds into the future.
+// Look (original): messy dark hair, eyes that are blue from edge to edge, a dark weathered desert bodysuit with ribbing,
+// tubes and straps, a dark hooded travel cloak, wrapped desert boots and a curved milk-white bone knife.
+// Core loop (ZH_CFG): a READ = an enemy attack or projectile passes through him while his Foresight Step is invulnerable,
+// a Commanding Voice that interrupts an attack, or a block while SEER'S PATH is active. A READ opens a 1.5 s window
+// (Fang Strike hits twice and harder) and gives +1 VISION (perfect = +2, max 3). VISIONS add echo strikes to
+// A THOUSAND FUTURES. During SEER'S PATH every evaded attack triggers an automatic FUTURE CUT. Deterministic.
+const ZHB = '#4a9cff', ZHC = '#8fe0ff', ZHG = '#e2b25a', ZHK = '#0e1420';
+const ZH_CFG = { max: 3, read: 90, readBonus: 1.35, perfect: 4, path: 360, autoDelay: 3 };
+const ZH_STEPS = ['sp1'];
+function zhSand(x, y, n, sp = 2.5) { for (let i = 0; i < n; i++) FX.p({ type: 'spark', x: x + rand(-24, 24), y: y + rand(-10, 10), vx: rand(-sp, sp), vy: -rand(0.5, sp * 1.4), life: rand(24, 46), size: rand(1.8, 3.2), color: i % 3 ? ZHG : '#f6d89a', add: false, grav: 0.08 }); }
+function zhRipple(x, y, k = 1) { FX.ring(x, y, ZHB, 8, 90 * k, 16, 3, 0.45); FX.ring(x, y, ZHC, 4, 60 * k, 12, 2, 0.35); }
+function zhSlash(D, ang, size = 160, col = ZHC) { const c = D.chestW(); FX.p({ type: 'slash', x: c[0], y: c[1], rot: ang, size, life: 12, color: col, add: true }); }
+function zhKnife(g, x, y, a, R, len = 1) {   // curved bone knife: dark wrapped grip, small guard, milk-white curved blade
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(len, len);
+  poly(g, [[-7, -2.6], [5, -2.6], [5, 2.6], [-7, 2.6]], R.mono || '#2a2018', R, 1.1);
+  if (!R.mono) { g.strokeStyle = '#8a6a40'; g.lineWidth = 0.8; for (let i = -6; i < 5; i += 3) { g.beginPath(); g.moveTo(i, -2.6); g.lineTo(i + 2, 2.6); g.stroke(); } }
+  poly(g, [[5, -4.2], [8, -4.2], [8, 4.2], [5, 4.2]], R.mono || '#6a5238', R, 1);
+  g.beginPath(); g.moveTo(8, -2.6); g.quadraticCurveTo(22, -6.5, 36, -1.5); g.quadraticCurveTo(26, -1.4, 8, 2.6); g.closePath();
+  g.fillStyle = R.mono || '#eee8d6'; g.fill(); g.lineWidth = 1.1; g.strokeStyle = OUTLINE; g.stroke();
+  if (!R.mono) { g.strokeStyle = 'rgba(190,220,255,0.75)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(10, -1.6); g.quadraticCurveTo(22, -4.6, 33, -1.6); g.stroke(); }
+  g.restore();
+}
+function zhEye(g, x, y, w, h, c, glow, far) {   // blue on blue: the white of the eye is blue too
+  g.fillStyle = c.sclera || '#86b4ff'; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, TAU); g.fill();
+  const gr = g.createLinearGradient(0, y - h, 0, y + h); gr.addColorStop(0, '#0a1a5a'); gr.addColorStop(0.5, glow ? ZHC : c.eye); gr.addColorStop(1, '#bfe4ff');
+  if (glow) { g.shadowColor = ZHC; g.shadowBlur = 12; }
+  g.fillStyle = gr; g.beginPath(); g.ellipse(x + w * 0.06, y + h * 0.06, w * 0.84, h * 0.88, 0, 0, TAU); g.fill(); g.shadowBlur = 0;
+  g.fillStyle = 'rgba(4,12,48,0.9)'; g.beginPath(); g.ellipse(x + w * 0.1, y + h * 0.02, w * 0.36, h * 0.4, 0, 0, TAU); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x - w * 0.3, y - h * 0.36, w * 0.3, h * 0.2, -0.3, 0, TAU); g.fill();
+  g.beginPath(); g.arc(x + w * 0.4, y + h * 0.46, w * 0.14, 0, TAU); g.fill();
+  g.strokeStyle = OUTLINE; g.lineCap = 'round'; g.lineWidth = Math.max(1.6, h * 0.24);
+  g.beginPath(); g.moveTo(x - w * 1.12, y - h * 0.58); g.quadraticCurveTo(x, y - h * 1.22, x + w * 1.06, y - h * 0.66); g.stroke();
+  if (!far) { g.lineWidth = Math.max(1, h * 0.1); g.beginPath(); g.moveTo(x - w * 0.9, y + h * 0.78); g.quadraticCurveTo(x, y + h * 1.0, x + w * 0.8, y + h * 0.8); g.stroke(); }   // heavy lower lid: calm, tired look
+}
+function zahirFace(g, r, c, o) {
+  const e = o.expr || 'normal';
+  if (e === 'hurt' || e === 'ko' || e === 'closed') { chibiFace(g, r, c, o); return; }
+  const ex = 0.5 * r, ey = 0.25 * r, fx = 0.94 * r, glow = !!o.glow;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.fillStyle = 'rgba(200,120,90,0.18)'; g.beginPath(); g.ellipse(0.34 * r, 0.56 * r, 0.14 * r, 0.06 * r, 0, 0, TAU); g.fill();   // sun-burnt cheek, no blush
+  zhEye(g, fx, ey - 0.01 * r, 0.075 * r, 0.28 * r, c, glow, true);
+  zhEye(g, ex, ey, 0.22 * r, 0.32 * r, c, glow, false);
+  g.strokeStyle = c.brow || OUTLINE; g.lineWidth = 0.06 * r;
+  g.beginPath(); g.moveTo(ex - 0.22 * r, ey - 0.44 * r); g.lineTo(ex + 0.24 * r, ey - 0.5 * r); g.stroke();   // straight, calm brow
+  const mx = 0.72 * r, my = 0.72 * r; g.strokeStyle = OUTLINE; g.lineWidth = 0.045 * r;
+  if (e === 'shout') { g.fillStyle = '#3a1418'; g.beginPath(); g.ellipse(mx, my, 0.08 * r, 0.09 * r, 0, 0, TAU); g.fill(); g.stroke(); }
+  else { g.beginPath(); g.moveTo(mx - 0.06 * r, my); g.lineTo(mx + 0.06 * r, my - 0.005 * r); g.stroke(); }   // a flat, unreadable mouth
+  g.restore();
+}
+function zhCloak(g, sk, c, R, o) {   // dark travel cloak behind the body, hem sways and is frayed
+  const T = o.T || 0, sw = Math.sin(T * 0.055) * 4, sw2 = Math.sin(T * 0.055 + 1.2) * 6, n = sk.neck, h = sk.hip;
+  const gnd = Math.max(sk.bf[1], sk.ff[1]) - 14;
+  const pts = [[n[0] + 8, n[1] + 2], [n[0] - 20, n[1] + 6], [h[0] - 34 + sw2 * 0.5, h[1] - 4], [h[0] - 44 + sw2, gnd - 6], [h[0] - 34 + sw, gnd + 2], [h[0] - 26 + sw, gnd - 6], [h[0] - 16 + sw * 0.6, gnd + 4], [h[0] - 6 + sw * 0.4, gnd - 8], [h[0] + 4, h[1] + 6]];
+  poly(g, pts, R.mono || c.cloak, R, 2.6);
+  if (R.mono) return;
+  g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 1.4;
+  for (const k of [0.3, 0.55]) { g.beginPath(); g.moveTo(n[0] - 20 * k, n[1] + 10); g.quadraticCurveTo(h[0] - 40 * k + sw, h[1], h[0] - 40 * k + sw2 * k, gnd - 4); g.stroke(); }
+  g.strokeStyle = c.sand; g.globalAlpha = 0.55; g.lineWidth = 1.4; g.beginPath(); g.moveTo(h[0] - 44 + sw2, gnd - 6); g.lineTo(h[0] - 34 + sw, gnd + 2); g.lineTo(h[0] - 26 + sw, gnd - 6); g.lineTo(h[0] - 16 + sw * 0.6, gnd + 4); g.lineTo(h[0] - 6 + sw * 0.4, gnd - 8); g.stroke(); g.globalAlpha = 1;   // sand-bleached hem
+}
+const ZAHIR = {
+  id: 'zahir', name: 'ZAHIR', jp: 'ザヒール', title: 'The Desert Seer', titleJp: '砂の予見者',
+  style: 'PRESCIENT COUNTER / MIX-UP', desc: 'A young desert warrior who sees a few seconds ahead. Dodge through attacks, read the foe, punish with a bone knife. Few ranged options. Hard to master.',
+  stats: { power: 3, speed: 4, range: 2, defense: 3 },
+  scale: 1.0, health: 1000, walk: 4.5, backWalk: 4.1, jumpV: -16.6, jumpX: 5.0, dashV: 15, backdashV: 12, backdashInv: 9, juggleMax: 6,
+  voicePitch: 0.82, voiceRate: 0.86,
+  colors: {
+    skin: '#e8c4a4', hair: '#2a2220', hair2: '#1a1412', top: '#4e4a44', leg: '#423e38', boot: '#6a5640', foot: '#6a5640',
+    uarm: '#4e4a44', farm: '#4e4a44', hand: '#3a3430', cuff: '#2e2a26', belt: '#5a4430', eye: '#2a6aff', eye2: '#0a1a5a', accent: ZHB, brow: '#2a2220',
+    warm: '#423e38', sole: '#2a2420', pad: '#2a2420', cloak: '#3c3028', cloak2: '#5e4c3c', sand: ZHG, tube: '#7a766e', strap: '#6e5a40', sclera: '#86b4ff', male: 1,
+  },
+  afterColors: [ZHB, ZHC, '#2a5aff'],
+  stance: { t: 0.18, hd: -0.02, fa1: 1.0, fa2: 1.9, ba1: 0.55, ba2: 1.7, fl1: 0.55, fl2: -0.1, bl1: -0.45, bl2: -0.35, hipH: 80 },
+  poses: {
+    walk: { wk: 0.75, t: 0.16, fa1: 1.0, fa2: 1.9, ba1: 0.55, ba2: 1.7 },
+    dash: { t: 0.55, hd: -0.12, fa1: 0.5, fa2: 0.6, ba1: -0.4, ba2: 0.2, fl1: 0.95, fl2: 0.3, bl1: -0.65, bl2: -0.85, hipH: 72 },
+    step: { t: -0.25, hd: 0.15, fa1: 0.6, fa2: 1.8, ba1: -0.5, ba2: 0.3, fl1: 0.15, fl2: 0.05, bl1: -0.8, bl2: -0.5, hipH: 78 },
+    stab_w: { t: 0.2, hd: 0.0, fa1: 0.3, fa2: 2.5, ba1: 0.9, ba2: 1.8, fl1: 0.6, fl2: -0.15, bl1: -0.5, bl2: -0.4, hipH: 76 },
+    stab: { t: 0.45, hd: -0.1, fa1: 1.55, fa2: 1.55, ba1: -0.3, ba2: 0.6, fl1: 1.0, fl2: 0.15, bl1: -0.7, bl2: -0.5, hipH: 72 },
+    slash_w: { t: -0.1, hd: 0.08, fa1: 2.7, fa2: 3.2, ba1: 0.8, ba2: 1.6, fl1: 0.5, fl2: -0.05, bl1: -0.45, bl2: -0.3 },
+    slash: { t: 0.5, hd: -0.12, fa1: 0.9, fa2: 0.5, ba1: 0.3, ba2: 0.9, fl1: 0.95, fl2: 0.05, bl1: -0.6, bl2: -0.4, hipH: 74 },
+    low_slash: { t: 0.7, hd: -0.2, fa1: 0.7, fa2: 0.4, ba1: -0.2, ba2: 0.5, fl1: 1.35, fl2: -0.4, bl1: -0.3, bl2: -1.25, hipH: 54 },
+    rise: { t: -0.25, hd: 0.3, fa1: 2.9, fa2: 3.05, ba1: 0.6, ba2: 1.4, fl1: 0.3, fl2: 0.05, bl1: -0.3, bl2: -0.1 },
+    voice_w: { t: -0.15, hd: 0.2, fa1: 0.9, fa2: 1.2, ba1: 0.5, ba2: 1.7, fl1: 0.45, fl2: -0.05, bl1: -0.4, bl2: -0.3 },
+    voice: { t: 0.15, hd: -0.12, fa1: 1.6, fa2: 1.6, ba1: 0.4, ba2: 1.6, fl1: 0.7, fl2: -0.05, bl1: -0.55, bl2: -0.35, hipH: 76 },
+    path: { t: 0.02, hd: 0.28, fa1: 0.25, fa2: 1.4, ba1: 0.5, ba2: 2.7, fl1: 0.35, fl2: 0.0, bl1: -0.35, bl2: -0.2 },
+    calm: { t: 0.04, hd: 0.14, fa1: 0.25, fa2: 0.5, ba1: 0.3, ba2: 0.9, fl1: 0.35, fl2: 0.0, bl1: -0.3, bl2: -0.15 },
+    kneel: { t: 0.35, hd: 0.2, fa1: 0.4, fa2: 0.9, ba1: 0.2, ba2: 1.2, fl1: 1.35, fl2: -1.0, bl1: -0.1, bl2: -1.9, hipH: 46 },
+    defeat: { ground: 0, hipH: 18, t: -0.3, hd: 0.36, fa1: 0.95, fa2: 1.85, ba1: -0.75, ba2: -0.55, fl1: 1.45, fl2: 1.3, bl1: 1.15, bl2: 2.4 },
+    intro: { t: 0.04, hd: 0.14, fa1: 0.25, fa2: 0.5, ba1: 0.3, ba2: 0.9, fl1: 0.35, fl2: 0.0, bl1: -0.3, bl2: -0.15 },
+    victory: { t: 0.04, hd: 0.14, fa1: 0.25, fa2: 0.5, ba1: 0.3, ba2: 0.9, fl1: 0.35, fl2: 0.0, bl1: -0.3, bl2: -0.15 },
+  },
+  intro: 'I have already seen how this ends.',
+  wins: ['You moved exactly where I knew you would.', 'Every path led here.', 'The sand remembers. I only listened.'],
+  ropes: [{ id: 'cloak', at: (sk, r) => headPt(sk, -r * 0.9, r * 1.05), n: 4, seg: 10, w0: 7, w1: 4, color: 'cloak2', grav: 0.32, wind: 0.6 }],
+  hairBack(g, r, c, R) { polyR(g, r, [[0.4, -0.92], [-0.4, -1.14], [-1.1, -0.85], [-1.36, -0.2], [-1.28, 0.42], [-1.0, 0.7], [-0.72, 0.5], [-0.25, 0.34]], c.hair2, R); },
+  hairFront(g, r, c, R) {
+    skullHair(g, r, c, R);
+    polyR(g, r, [[-0.7, -0.95], [0.05, -1.14], [0.8, -0.92], [1.14, -0.5], [1.06, -0.16], [0.9, -0.36], [0.82, -0.02], [0.62, -0.3], [0.48, 0.02], [0.32, -0.34], [0.1, -0.12], [0.0, -0.46], [-0.36, -0.44]], c.hair, R);
+    polyR(g, r, [[-1.16, -0.5], [-1.42, -0.92], [-1.0, -0.86], [-0.96, -1.22], [-0.6, -0.96]], c.hair, R);
+    shine(g, r, [[-0.25, -0.92], [0.35, -0.98]], R);
+  },
+  neckWear(g, sk, p, c, R) {   // hood bunched at the neck + the mouth filter hanging loose
+    const n = sk.neck;
+    poly(g, [[n[0] - 16, n[1] - 4], [n[0] - 4, n[1] - 9], [n[0] + 10, n[1] - 6], [n[0] + 14, n[1] + 4], [n[0] + 2, n[1] + 10], [n[0] - 14, n[1] + 6]], R.mono || c.cloak2, R, 1.6);
+    if (R.mono) return;
+    poly(g, [[n[0] + 2, n[1] + 2], [n[0] + 12, n[1] + 1], [n[0] + 13, n[1] + 8], [n[0] + 3, n[1] + 9]], c.tube, R, 1);
+    g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 0.8; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(n[0] + 4 + i * 3, n[1] + 3); g.lineTo(n[0] + 4 + i * 3, n[1] + 8); g.stroke(); }
+  },
+  torsoDetail(g, L, bw, c, R) {   // ribbed desert suit: chest plates, side tube, cross strap, utility belt
+    g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1.1;
+    for (let i = 1; i < 6; i++) { const y = -L * (0.18 + i * 0.13); g.beginPath(); g.moveTo(-14 * bw, y); g.lineTo(14 * bw, y + 1); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(-10 * bw, -L * 0.92, 20 * bw, L * 0.3);
+    g.strokeStyle = c.tube; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-15 * bw, -L * 0.9); g.quadraticCurveTo(-18 * bw, -L * 0.5, -12 * bw, -L * 0.1); g.stroke();
+    g.strokeStyle = c.strap; g.lineWidth = 3.4; g.beginPath(); g.moveTo(-12 * bw, -L - 1); g.lineTo(13 * bw, -L * 0.25); g.stroke();
+    g.fillStyle = c.belt; g.fillRect(-19 * bw, -9, 38 * bw, 9);
+    g.fillStyle = c.strap; for (const x of [-15, -6, 6]) g.fillRect(x * bw, -10, 7 * bw, 10);
+    g.fillStyle = c.sand; g.fillRect(-2 * bw, -7, 4 * bw, 5);
+  },
+  weaponBack(g, sk, p, c, R, o) { zhCloak(g, sk, c, R, o || {}); },
+  weaponFront(g, sk, p, c, R) {
+    const a = Math.atan2(sk.fh[1] - sk.fe[1], sk.fh[0] - sk.fe[0]);
+    zhKnife(g, sk.fh[0], sk.fh[1], a, R, 1.15);
+  },
+};
+makeChibi(ZAHIR, { build: { arm: 1.04, leg: 1.0, torso: 1.06 }, colors: {} });
+ZAHIR.faceFn = zahirFace;
+ZAHIR.drawBoot = function (g, K, F, c, R, back, b) {   // cloth-wrapped desert boots
+  limb(g, K, F, 8 * b, 7 * b, c.leg, R, back);
+  const x = F[0], y = F[1];
+  poly(g, [[x - 9, y - 12], [x + 6, y - 12], [x + 8, y - 3], [x + 17, y - 1], [x + 17, y + 5], [x - 11, y + 5]], R.mono || c.boot, R, 1.4);
+  if (!R.mono) { g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1.2; for (const k of [-9, -5]) { g.beginPath(); g.moveTo(x - 9, y + k); g.lineTo(x + 6, y + k - 2); g.stroke(); } g.fillStyle = c.sole; g.fillRect(x - 11, y + 3, 28, 3); }
+};
+ZAHIR.initFighter = F => {
+  F.zhOn = true; F.visions = 0; F.visShow = 0; F.zhRead = 0; F.zhFlash = 0; F.pathT = 0; F.zhEvaded = false; F.zhAuto = 0; F.zhEmp = false; F.zhEchoes = [];
+  F.zhStats = { reads: 0, perfect: 0, voice: 0, auto: 0, guards: 0 };
+};
+// READ: a defensive success. +1 VISION (+2 when perfect), opens the READ window, in SEER'S PATH queues the auto cut.
+function zhRead(F, why, perfect) {
+  if (!F.zhOn) return;
+  F.zhRead = ZH_CFG.read; F.zhFlash = 12; F.zhStats.reads++; if (perfect) F.zhStats.perfect++;
+  F.visions = Math.min(ZH_CFG.max, F.visions + (perfect ? 2 : 1));
+  FX.wtext(F.x, F.y - 236 * F.s, (perfect ? 'PERFECT ' : '') + why + ' · VISION ' + F.visions, { size: perfect ? 20 : 16, color: ZHC, stroke: ZHK, life: 30, vy: -0.6 });
+  zhRipple(F.x, F.y - 110, perfect ? 1.4 : 1); Sound.play(perfect ? 'perfect' : 'chime');
+  if (perfect && BT) BT.slow = Math.max(BT.slow || 0, 16);
+}
+ZAHIR.dmgBonus = F => (F.zhEmp && F.state === 'attack' && F.move && F.move.zhEmpOk ? ZH_CFG.readBonus : 1);
+ZAHIR.walkMul = F => (F.pathT > 0 ? 1.06 : 1);
+ZAHIR.onGuard = (D, A, hd, o, perfect) => {   // a block during SEER'S PATH counts as a read
+  if (D.pathT > 0 && !hd.ult && D.zhGuardT !== D.T) { D.zhGuardT = D.T; D.zhStats.guards++; zhRead(D, 'FORESEEN', perfect); }
+  return null;
+};
+ZAHIR.statePose = F => {
+  if (F.state === 'defeat') return F.sf < 26 ? ['hit', 0.2] : ['defeat', 0.07];
+  if (F.state === 'victory' && !F.cos) return ['calm', 0.1];
+  if (F.state === 'intro' && !F.cos) return [F.sf < 50 ? 'path' : 'stance', 0.1];
+  if (F.state === 'dash') return ['dash', 0.4];
+  return null;
+};
+function zhOverlap(a, b) { return a && b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+ZAHIR.tick = F => {
+  const O = F.opp; if (!O) return;
+  if (F.zhFlash > 0) F.zhFlash--;
+  F.visShow = lerp(F.visShow, F.visions, 0.25);
+  for (const e of F.zhEchoes) e.life--; if (F.zhEchoes.length) F.zhEchoes = F.zhEchoes.filter(e => e.life > 0);
+  if (F.zhEmp && !(F.state === 'attack' && F.move && F.move.zhEmpOk)) F.zhEmp = false;
+  if (!(F.state === 'attack' && ZH_STEPS.includes(F.moveKey))) { F.zhEvaded = false; F.zhAuto = 0; }
+  if (BT && BT.phase === 'fight' && !BT.cine) {
+    if (F.zhRead > 0) F.zhRead--;
+    if (F.pathT > 0) {
+      F.pathT--;
+      if (F.T % 5 === 0 && !F.hidden) FX.p({ type: 'spark', x: F.x + rand(-30, 30), y: F.y - rand(20, 200), vx: 0, vy: -0.5, life: 24, size: 2, color: F.T % 10 ? ZHB : ZHC, add: true });
+      if (F.T % 14 === 0 && !F.hidden && F.zhEchoes.length < 2) F.zhEchoes.push({ x: F.x + F.facing * (F.T % 28 ? 26 : -26), y: F.y, facing: F.facing, pose: F.pose, life: 14, max: 14, a: 0.22 });
+    }
+    // evade check: while a Foresight Step is invulnerable, an enemy hitbox or projectile that overlaps him is a READ
+    if (F.state === 'attack' && ZH_STEPS.includes(F.moveKey) && F.invuln > 0 && !F.zhEvaded) {
+      const hu0 = { x: F.x - 34 * F.s, y: F.y - 180 * F.s, w: 68 * F.s, h: 180 * F.s }, hu = hu0;
+      let ev = O.state === 'attack' && O.hitActive && O.move && O.move.hb && (O.move.dmg || 0) > 0 && zhOverlap(O.hitbox(), hu);
+      if (!ev) for (const p of BT.projs) if (p.owner === O && p.active() && !p.harmless && zhOverlap(p.rect(), hu)) { ev = true; break; }
+      if (ev) {
+        F.zhEvaded = true; F.zhEvF = F.mf;
+        zhRead(F, 'READ', F.mf <= ZH_CFG.perfect + 1);
+        if (F.pathT > 0) F.zhAuto = 1;
+        F.afterimage = Math.max(F.afterimage, 10);
+      }
+    }
+  }
+};
+ZAHIR.introFx = F => { zhSand(F.x, F.y - 20, 16, 2); Sound.play('wind'); };
+ZAHIR.drawBehind = (g, F) => {   // SEER'S PATH: faint blue "possible futures" around him
+  if (!F.zhEchoes.length) return;
+  for (const e of F.zhEchoes) { g.globalAlpha = (e.a || 0.3) * (e.life / e.max); drawFigure(g, F.ch, e.pose || F.pose, e.x, e.y, e.facing, { mono: e.col || ZHB }); }
+  g.globalAlpha = 1;
+};
+// directional step: forward slips through to the other side, back steps away, neutral sways in place
+function zhStepTick(F, f, O, kind) {
+  if (f === 1) { F.afterimage = 12; Sound.play('teleport', 0.6); zhSand(F.x, GROUND - 6, 6, 1.6); }
+  if (kind === 'f' && f >= 2 && f <= 11) { F.vx = F.facing * 23; F.ctrlVel = true; }
+  if (kind === 'b' && f >= 2 && f <= 10) { F.vx = -F.facing * 15; F.ctrlVel = true; }
+  if (kind === 'n' && f >= 2 && f <= 8) { F.vx = -F.facing * (f < 5 ? 4 : -4); F.ctrlVel = true; }
+  if (f % 3 === 0 && f <= 12) FX.p({ type: 'spark', x: F.x + rand(-20, 20), y: F.y - rand(40, 170), vx: -F.vx * 0.1, vy: 0, life: 14, size: 2, color: ZHC, add: true });
+  if (f === 13) { F.vx = 0; if (kind === 'f' && Math.abs(O.x - F.x) > 4) F.facing = O.x > F.x ? 1 : -1; }
+  // SEER'S PATH: an evaded attack answers itself
+  if (F.zhAuto && f >= (F.zhEvF || 0) + ZH_CFG.autoDelay && O.state !== 'cine' && O.state !== 'grabbed' && Math.abs(O.x - F.x) < 340) {
+    F.zhAuto = 0; F.zhStats.auto++;
+    const bx = clamp(O.x - (O.facing || 1) * 70, 50, STAGE_W - 50); F.x = bx; F.facing = O.x > F.x ? 1 : -1; F.afterimage = 12;
+    F.startMove('futureCut', true); return;
+  }
+}
+ZAHIR.moves = Object.assign(baseNormals({ dmg: 1.0, spd: 0, rng: 1.05 }), {
+  sp1: {
+    name: 'FORESIGHT STEP', jp: '先見の歩', desc: 'A fast evasive step, invulnerable f1–14, with a blue afterimage. Hold → to slip through to the far side, ← to step back, nothing to sway in place. An attack that passes through him is a READ (+1 VISION, +2 if perfect in the first frames).', special: 1, lvl: 4,
+    poses: ['step', 'step'], st: 1, act: 13, rec: 10, cd: 75, invuln: [1, 14], pass: 14, sfx: 'whoosh',
+    poseFn(F, f) { return F.zhStepK === 'f' ? (f <= 12 ? 'dash' : 'stance') : 'step'; },
+    onStart(F) { const d = F.input ? F.input.fwd : 0; F.zhStepK = d > 0 ? 'f' : d < 0 ? 'b' : 'n'; F.zhEvaded = false; F.zhAuto = 0; },
+    tick(F, f, O) { zhStepTick(F, f, O, F.zhStepK || 'n'); },
+  },
+  sp1f: {
+    name: 'FANG STRIKE', jp: '牙突', desc: 'A quick bone-knife thrust (5 f startup, short reach). Cancels into L or M on hit. After a READ it strikes twice and harder (+35%).', special: 1, lvl: 4, zhEmpOk: 1,
+    poses: ['stab_w', 'stab'], st: 5, act: 3, rec: 15, cd: 55, dmg: 72, hs: 24, bs: 12, kb: 3, hb: { x: 10, y: -168, w: 96, h: 70 }, str: 2, vx: 6, sfx: 'slash',
+    sw: { cx: 0, cy: -130, r: 80, a0: -0.4, a1: 0.25, color: ZHC },
+    onStart(F) { if (F.zhRead > 0) { F.zhRead = 0; F.zhEmp = true; F.startMove('fangRead', true); F.zhEmp = true; FX.wtext(F.x, F.y - 220, '— foreseen.', { size: 16, color: ZHC, stroke: ZHK, life: 22 }); } },
+    onHit(A, D) { zhSlash(D, 0.1, 150); },
+  },
+  counter: {
+    name: 'COMMANDING VOICE', jp: '命令の声', desc: 'A short-range command (6 f). Stops the foe for a moment; vs an attack in startup it interrupts it (READ, longer stagger). No real damage, blockable, and a miss is very punishable.', special: 1, lvl: 4,
+    poses: ['voice_w', 'voice'], st: 6, act: 4, rec: 28, cd: 150, dmg: 14, hs: 22, bs: 10, kb: 1.2, hb: { x: 0, y: -200, w: 150, h: 170 }, str: 1, sfx: null,
+    tick(F, f) {
+      if (f === 1) Sound.play('zhVoice');
+      if (f === 6) { FX.ring(F.x + F.facing * 40, F.y - 140, ZHB, 10, 150, 14, 4, 0.55); FX.ring(F.x + F.facing * 40, F.y - 140, '#ffffff', 6, 110, 10, 2, 0.4); FX.wtext(F.x + F.facing * 60, F.y - 230, 'STOP.', { size: 26, color: '#ffffff', stroke: ZHB, life: 26 }); }
+    },
+    onHit(A, D) {
+      if (A.zhOppAtk) { A.zhStats.voice++; D.hitstun += 16; zhRead(A, 'INTERRUPT', false); FX.wtext(D.x, D.y - 250 * D.s, '…!', { size: 30, color: ZHC, stroke: ZHK, life: 30 }); }
+      D.vx *= 0.3; FX.flashScreen(ZHB, 4, 0.18);
+    },
+  },
+  sp2: {
+    name: "SEER'S PATH", jp: '予見の道', desc: 'He opens his sight for 6 s: a blue haze, faint copies of possible futures. Every evaded attack triggers an automatic FUTURE CUT, every block is a READ. No invulnerability. Long cooldown.', special: 1, lvl: 4,
+    poses: ['path', 'path'], st: 8, act: 1, rec: 14, cd: 840, sfx: 'chime',
+    onStart(F) { F.pathT = ZH_CFG.path; FX.wtext(F.x, F.y - 230, '予見 SEER\'S PATH', { size: 22, color: ZHC, stroke: ZHK, life: 40 }); zhRipple(F.x, F.y - 120, 1.6); FX.flashScreen(ZHB, 8, 0.22); Sound.play('bell'); },
+  },
+  sp2f: {
+    name: 'SANDS OF JUDGMENT', jp: '砂の裁き', desc: 'Three quick knife cuts and a heavy finishing slash; sand erupts from the ground on impact. Knocks down, great combo ender. Very punishable when it misses.', special: 1, lvl: 4,
+    poses: ['slash_w', 'slash'], st: 8, act: 20, rec: 30, cd: 170, dmg: 26, hits: 4, interval: 5, hs: 20, bs: 10, kb: 2, hb: { x: 0, y: -175, w: 110, h: 90 }, str: 2, sfx: 'slash',
+    final: { dmg: 78, kb: 9, kd: 1, str: 3, shake: 8, hs: 30 },
+    poseFn(F, f) { if (f <= 8) return 'slash_w'; if (f > 28) return 'stance'; if (f > 22) return 'low_slash'; return ((f - 8) >> 2) % 2 ? 'stab' : 'slash'; },
+    tick(F, f) {
+      if (f > 8 && f <= 23) { F.vx = F.facing * 3.2; F.ctrlVel = true; if ((f - 9) % 5 === 0) { Sound.play('slash', 0.8); FX.swoosh(F, { cx: 0, cy: -130, r: 84, a0: (f % 2 ? -0.9 : 0.8), a1: (f % 2 ? 0.6 : -0.6), color: ZHC }); } }
+      if (f === 24) { zhSand(F.x + F.facing * 70, GROUND - 4, 26, 4); FX.dust(F.x + F.facing * 70, GROUND, 10); Sound.play('crush'); }
+    },
+    onHit(A, D) { if (A.hitCount >= 4) { zhSand(D.x, GROUND - 6, 30, 4.5); FX.shakeIt(7); zhSlash(D, 0.6, 220, '#ffe2a0'); } else zhSlash(D, A.hitCount % 2 ? -0.5 : 0.5, 140); },
+  },
+  sp2d: {
+    name: 'A THOUSAND FUTURES', jp: '千の未来', desc: 'The world darkens. He lunges (12 f); on hit blue copies of himself strike from every side, then he lands the final cut. 3 strikes + 1 per VISION (uses all VISIONS). Long recovery on a miss.', special: 1, lvl: 5,
+    poses: ['dash', 'stab'], st: 12, act: 46, rec: 34, cd: 600, dmg: 30, hits: 7, interval: 6, hs: 26, bs: 12, kb: 0.5, hb: { x: -30, y: -190, w: 150, h: 180 }, str: 2, sfx: 'teleport',
+    final: { dmg: 70, kb: 8, kd: 1, str: 3, shake: 8, hs: 34 },
+    poseFn(F, f) { if (f <= 12) return f < 6 ? 'path' : 'dash'; if (!F.connected || f > 12 + F.zhFut * 6 + 6) return f > 56 ? 'calm' : 'stab'; return ((f - 12) / 6 | 0) % 2 ? 'slash' : 'stab'; },
+    onStart(F) { F.zhFut = 3 + F.visions; F.visions = 0; FX.darkTarget = 0.55; Sound.play('zhHush', 0.5); },
+    tick(F, f, O) {
+      if (f === 1) F.hitCount = 7 - F.zhFut;   // only the strikes that VISIONS paid for
+      if (f >= 6 && f <= 12) { F.vx = F.facing * 14; F.ctrlVel = true; F.afterimage = 6; }
+      const end = 12 + F.zhFut * 6;
+      if (f > 12 && F.connected && f <= end && (f - 13) % 6 === 0 && O.state !== 'cine' && O.state !== 'grabbed') {
+        const i = (f - 13) / 6, side = i % 2 ? 1 : -1;   // alternate sides, an echo lingers where he was
+        F.zhEchoes.push({ x: F.x, y: F.y, facing: F.facing, pose: F.pose, life: 18, max: 18, a: 0.5, col: i % 2 ? ZHB : ZHC });
+        F.x = clamp(O.x + side * 72, 40, STAGE_W - 40); F.facing = O.x > F.x ? 1 : -1; F.vx = 0; F.ctrlVel = true;
+        O.hitstun = Math.max(O.hitstun, 12); O.vx = 0;
+        if (O.y < GROUND - 1) O.vy = Math.min(O.vy, 0.5);
+      }
+      if (f > end + 4 && FX.darkTarget > 0) FX.darkTarget = 0;
+      if (f === 18 && !F.connected) { FX.darkTarget = 0; F.mf = F.move.st + F.move.act; F.hitActive = false; }   // a miss goes straight into the long recovery
+    },
+    onHit(A, D) { if (A.hitCount >= 7) { zhSand(D.x, D.y - 40, 24, 4); zhSlash(D, -0.7, 240, '#ffffff'); FX.impactFrame(2); } else zhSlash(D, A.hitCount % 2 ? 0.7 : -0.7, 170); },
+  },
+  ult: {
+    name: 'THE FUTURE IS MINE', jp: '未来は我が手に', desc: 'Ultimate. The world goes almost silent and his eyes burn blue. Copies of him close in from every direction, he appears behind the foe, a flurry of exact cuts — the last one raises a sandstorm that swallows the screen. When it clears, he stands calm, knife lowered.', ult: 1, lvl: 6, cost: 100,
+    poses: ['stab_w', 'stab'], st: 5, act: 5, rec: 50, dmg: 0.01, hs: 40, bs: 20, kb: 1, hb: { x: 0, y: -220, w: 150, h: 220 }, invuln: [0, 10], str: 3, sfx: 'slash',
+    onHit(F, D) { D.hp = Math.min(D.maxHp, D.hp + (D.lastDmg || 0)); D.comboDmg -= D.lastDmg || 0; BT.startCine(F, D, CINE.zahir, { zoom: 1.3 }); return true; },
+  },
+});
+(() => {
+  const M = ZAHIR.moves;
+  M.fangRead = { ...M.sp1f, name: 'FANG STRIKE · READ', followup: 1, special: 0, cd: 0, hits: 2, interval: 4, act: 7, dmg: 64, hs: 28, str: 3, onStart: null, onHit(A, D) { zhSlash(D, A.hitCount % 2 ? 0.2 : -0.4, 180, '#ffffff'); } };
+  M.futureCut = { name: 'FUTURE CUT', jp: '未来斬', followup: 1, lvl: 4.5, zhEmpOk: 1, poses: ['slash_w', 'slash'], st: 2, act: 4, rec: 16, dmg: 84, hs: 32, bs: 14, kb: 5, kd: 1, hb: { x: 0, y: -190, w: 120, h: 130 }, str: 3, sfx: 'slash', shake: 6,
+    onStart(F) { FX.wtext(F.x, F.y - 240, '未来斬', { size: 24, color: ZHC, stroke: ZHK, life: 26 }); },
+    onHit(A, D) { zhSlash(D, 0.5, 210, '#ffffff'); zhRipple(D.x, D.y - 110); } };
+  Object.assign(M.L, { name: 'Palm Check', poses: ['jab_w', 'jab'] });
+  Object.assign(M.M, { name: 'Reverse Cut', poses: ['stab_w', 'slash'], sw: { cx: 0, cy: -140, r: 86, a0: -1.0, a1: 0.5, color: ZHC } });
+  Object.assign(M.H, { name: 'Drawing Slash', poses: ['slash_w', 'slash'], hb: { x: 10, y: -195, w: 104, h: 150 }, sw: { cx: -6, cy: -150, r: 100, a0: -2.2, a1: 0.4, color: ZHC } });
+  Object.assign(M.cL, { name: 'Low Jab' });
+  Object.assign(M.cM, { name: 'Hamstring Cut', poses: ['crouch', 'low_slash'] });
+  Object.assign(M.cH, { name: 'Dune Sweep', poses: ['crouch', 'low_slash'], sw: { cx: 0, cy: -40, r: 100, a0: Math.PI * 0.85, a1: 0.25, color: ZHG } });
+  Object.assign(M.jH, { name: 'Falling Fang' });
+  Object.assign(M.LH, { name: 'Rising Fang', poses: ['rise', 'rise'] });
+  Object.assign(M.FF, { name: 'Sand Lunge', poses: ['dash', 'stab'] });
+})();
+// Fang Strike chains back into L or M on hit (target combo), so knife pressure can loop once
+for (const k of ['sp1f', 'fangRead']) {
+  addFollowup(ZAHIR, k, { btn: 'light', move: 'L', window: 10, noMotion: true });
+  addFollowup(ZAHIR, k, { btn: 'medium', move: 'M', window: 10, noMotion: true });
+}
+// the Voice remembers whether the foe was attacking when it was used (needed for the interrupt bonus)
+{ const t0 = ZAHIR.tick; ZAHIR.tick = F => { t0(F); const O = F.opp; if (O && !(F.state === 'attack' && F.moveKey === 'counter' && F.connected)) F.zhOppAtk = O.state === 'attack' && !!O.move && O.mf <= O.move.st + O.move.act && !O.move.counter; }; }
+ZAHIR.moves.sp1.__ai = { reach: 260, kind: 'melee', anti: false, st: 1, low: false, over: false };
+ZAHIR.moves.sp1.cpuOk = F => { const O = F.opp; return O.state === 'attack' || (Math.abs(O.x - F.x) < 240 && F.T % 4 === 0); };
+ZAHIR.moves.sp1f.__ai = { reach: 120, kind: 'melee', anti: false, st: 5, low: false, over: false };
+ZAHIR.moves.counter.__ai = { reach: 150, kind: 'counter', anti: false, st: 6, low: false, over: false };
+ZAHIR.moves.sp2.__ai = { reach: 900, kind: 'buff', anti: false, st: 8, low: false, over: false };
+ZAHIR.moves.sp2.cpuOk = F => Math.abs(F.opp.x - F.x) > 360;
+ZAHIR.moves.sp2f.__ai = { reach: 150, kind: 'melee', anti: false, st: 8, low: false, over: false };
+ZAHIR.moves.sp2d.__ai = { reach: 200, kind: 'melee', anti: false, st: 12, low: false, over: false };
+ZAHIR.combos = [
+  { name: 'Drawing Slash', notation: 'L → M → H', seq: ['L', 'M', 'H'] },
+  { name: 'Fang Strike', notation: 'L → M → H → ↓→SP1 (Fang Strike)', seq: ['L', 'M', 'H', 'sp1f'] },
+  { name: 'Sands of Judgment', notation: 'L → M → H → ↓→SP2 (Sands of Judgment)', seq: ['L', 'M', 'H', 'sp2f'] },
+  { name: 'The Future Is Mine', notation: 'L → M → SP1+SP2 (Ultimate)', seq: ['L', 'M', 'ult'], meter: 1 },
+];
+ZAHIR.applyTrial = (A, tr) => { if (tr && tr.meter) A.meter = 100; };
+ZAHIR.drawHand = (g, F, side, t) => {
+  const pa = F.pathT > 0;
+  if (pa && !(BT && BT.cine)) {   // subtle blue haze at the screen edges while SEER'S PATH is open
+    const k = Math.min(1, F.pathT / 30) * (0.75 + 0.25 * Math.sin(t * 0.08));
+    const gr = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62); gr.addColorStop(0, 'rgba(40,110,255,0)'); gr.addColorStop(1, `rgba(40,110,255,${0.22 * k})`);
+    g.save(); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();
+  }
+  xpPanel(g, F, side, t, {
+    col: pa ? ZHC : ZHB, col2: '#ffffff', icon: '', flash: F.zhFlash > 0 || F.zhRead > 0,
+    title: pa ? "VISIONS · SEER'S PATH" : F.zhRead > 0 ? 'VISIONS · READ!' : 'VISIONS',
+    sub: pa ? `${Math.ceil(F.pathT / 60)} s · evade = auto cut · block = read` : F.zhRead > 0 ? 'Fang Strike: 2 hits +35%' : 'evade with the step · interrupt · read',
+    k: pa ? F.pathT / ZH_CFG.path : F.visShow / ZH_CFG.max, label: `VISION ${F.visions} / 3`,
+    pips: [F.visions, ZH_CFG.max, 'VISION'],
+    badges: [['sp1', 'S1|STEP'], ['sp1f', '↓→S1|FANG'], ['counter', '↓←S1|VOICE'], ['sp2', 'S2|PATH'], ['sp2f', '↓→S2|SANDS'], ['sp2d', '↓↓S2|FUTURES']],
+  });
+  const pw = 330, x0 = side > 0 ? 40 : W - 40 - pw, ix = side > 0 ? x0 + 33 : x0 + pw - 33, iy = 560 + 32;
+  zhKnife(g, ix - 18, iy + 10, -0.6, { mono: null }, 0.95);
+};
+ZAHIR.howTo = {
+  title: 'ZAHIR',
+  draw(g) {
+    xpHowTo(g, 'ZAHIR — THE DESERT SEER', ZHC, [
+      ['READ', 'Evade an attack with the step, interrupt with the Voice, or block in Seer\'s Path → +1 VISION (perfect +2), Fang Strike empowered for 1.5 s.'],
+      ['SP1', 'Foresight Step — invulnerable step. → slips through to the far side, ← steps back, neutral sways in place.'],
+      ['↓→ SP1', 'Fang Strike — fast short thrust, cancels into L / M. After a READ: 2 hits, +35%.'],
+      ['↓← SP1', 'Commanding Voice — short-range command, interrupts attacks in startup. Blockable, punishable.'],
+      ['SP2', 'Seer\'s Path — 6 s: evaded attacks trigger an automatic Future Cut, blocks are READs.'],
+      ['↓→ SP2', 'Sands of Judgment — 3 cuts + finisher with a sand eruption. Combo ender, punishable.'],
+      ['↓↓ SP2', 'A Thousand Futures — lunge; copies strike from every side. 3 hits + 1 per VISION.'],
+    ], 'Read, then punish. Ultimate (SP1+SP2): THE FUTURE IS MINE. Few ranged options — get in with the step.');
+  },
+};
+CHARS.push(ZAHIR);
+finalizeMoves(ZAHIR);
+
+// ============================ ZAHIR — THE FUTURE IS MINE (ultimate cinematic) ============================
+// 1 HUSH: the music drops away, the world darkens to a cold desert night · 2 THE EYES: a close-up band, his eyes burn
+// blue on blue · 3 FUTURES: he is gone; blue copies of him close in on the foe from every direction · 4 BEHIND: he is
+// already standing behind the foe · 5 a flurry of exact cuts (6 hits) and the final cut · 6 SANDSTORM: gold sand swallows
+// the screen · 7 it clears: he stands calm, knife lowered, the foe falls. Frame-scripted, no randomness.
+const ZH_ULT = { eyes: 26, eyesEnd: 78, futures: 82, behind: 140, rush: 150, rushN: 6, rushGap: 6, final: 194, storm: 196, stormPeak: 226, clear: 262, say: 286, end: 326, dmg: 22, dmgF: 120 };
+CINE.zahir = function (A, D, f, c) {
+  const U = ZH_ULT;
+  if (f === 1) {
+    A.x = clamp(A.x, 260, STAGE_W - 260); A.y = GROUND; D.y = GROUND; c.dir = A.facing; c.A = A; c.D = D;
+    D.x = clamp(A.x + A.facing * 230, 140, STAGE_W - 140); D.facing = -A.facing; D.forcePose = 'stance';
+    A.forcePose = 'path'; c.zoom = 1.3; c.camX = (A.x + D.x) / 2; c.camY = GROUND - 150;
+    c.night = 0; c.eyes = 0; c.bars = 0; c.storm = 0; c.flash = 0; c.futures = []; c.cuts = [];
+    c.bg = zhUltBg; c.fg = zhUltFg; FX.darkTarget = 0; Sound.play('zhHush', 1);
+  }
+  const dir = c.dir;
+  c.bars = f < U.clear ? Math.min(1, c.bars + 0.05) : Math.max(0, c.bars - 0.06);
+  if (f < U.storm) c.night = Math.min(1, c.night + 0.03);
+  // 2: the eyes
+  if (f >= U.eyes && f < U.eyesEnd) { c.eyes = Math.min(1, c.eyes + 0.12); if (f === U.eyes) Sound.play('chime', 0.6); if (f === U.eyes + 20) Sound.play('zhVoice', 0.4); }
+  else c.eyes = Math.max(0, c.eyes - 0.15);
+  // 3: futures — copies approach the foe from six directions while he is gone
+  if (f === U.futures) {
+    A.hidden = true; FX.darkTarget = 0.35; Sound.play('teleport');
+    for (let i = 0; i < 6; i++) { const a = -Math.PI + (i + 0.5) * Math.PI / 6 - 0.1, R = 300 + (i % 2) * 60; c.futures.push({ sx: D.x + Math.cos(a) * R, sy: GROUND + Math.min(0, Math.sin(a) * R * 0.55), i, pose: ['dash', 'stab_w', 'step', 'slash_w', 'dash', 'stab'][i] }); }
+  }
+  if (f > U.futures && f < U.behind && (f - U.futures) % 10 === 0) Sound.play('whoosh', 0.5);
+  // 4: behind the foe
+  if (f === U.behind) {
+    A.hidden = false; A.x = clamp(D.x + dir * 82, 40, STAGE_W - 40); A.facing = -dir; A.forcePose = 'stab_w'; A.afterimage = 14; c.futures = [];
+    c.camX = D.x; c.zoom = 1.5; Sound.play('teleport'); zhRipple(A.x, A.y - 120, 1.2);
+  }
+  // 5: the flurry
+  if (f >= U.rush && f < U.rush + U.rushN * U.rushGap) {
+    const k = f - U.rush, i = (k / U.rushGap) | 0;
+    if (k % U.rushGap === 0) {
+      const side = i % 2 ? -dir : dir; A.x = clamp(D.x + side * 76, 40, STAGE_W - 40); A.facing = D.x > A.x ? 1 : -1; A.afterimage = 8;
+      A.forcePose = i % 2 ? 'slash' : 'stab'; D.forcePose = i % 2 ? 'hit' : 'hit2';
+      BT.scriptHit(A, D, U.dmg, { str: 2, sfx: 'slash' }); zhSlash(D, i % 2 ? 0.6 : -0.5, 170, i % 2 ? ZHC : '#ffffff'); c.cuts.push({ a: (i * 1.1) % 3 - 1.5, t: 10 });
+    }
+  }
+  if (f === U.final - 8) { A.forcePose = 'slash_w'; A.x = clamp(D.x + dir * 90, 40, STAGE_W - 40); A.facing = -dir; }
+  if (f === U.final) {
+    A.forcePose = 'low_slash'; D.forcePose = 'hit2'; c.flash = 1; FX.shakeIt(12); FX.impactFrame(3);
+    BT.scriptHit(A, D, U.dmgF, { str: 4, sfx: 'slash' }); zhSlash(D, -0.3, 320, '#ffffff'); Sound.play('crush'); Sound.play('wind');
+  }
+  // 6: sandstorm
+  if (f >= U.storm) c.storm = f < U.stormPeak ? Math.min(1, c.storm + 0.05) : f >= U.clear - 20 ? Math.max(0, c.storm - 0.035) : c.storm;
+  if (f >= U.storm && f < U.clear && f % 3 === 0) zhSand(D.x + rand(-200, 200), GROUND - rand(10, 220), 3, 5);
+  // 7: calm — set the final picture while the sand hides it
+  if (f === U.stormPeak + 10) { A.x = clamp(D.x + dir * 150, 40, STAGE_W - 40); A.facing = -dir; A.forcePose = 'calm'; D.forcePose = 'hit2'; c.night = 0.5; FX.darkTarget = 0; c.zoom = 1.3; c.camX = (A.x + D.x) / 2; }
+  if (f >= U.clear) c.night = Math.max(0, c.night - 0.03);
+  if (f === U.say) BT.say(A, 'The future is mine.', 36);
+  for (const q of c.cuts) q.t--; c.cuts = c.cuts.filter(q => q.t > 0);
+  c.flash = Math.max(0, c.flash - 0.07);
+  if (f >= U.end) { A.hidden = false; FX.darkTarget = 0; BT.release(D, (D.x > A.x ? 1 : -1) * 3, -5); return true; }
+};
+function zhUltBg(g, c) {
+  if (c.night <= 0.005) return;
+  g.save(); g.globalAlpha = c.night;
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#02040c'); gr.addColorStop(0.6, '#0a1430'); gr.addColorStop(1, '#2a2418');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#c8d8ff'; for (let i = 0; i < 40; i++) { const x = (i * 197) % W, y = (i * 83) % (H * 0.5); g.globalAlpha = c.night * (0.3 + 0.5 * ((i * 7) % 5) / 5); g.fillRect(x, y, 2, 2); }
+  g.globalAlpha = c.night; g.fillStyle = '#e8ecff'; g.beginPath(); g.arc(W * 0.78, H * 0.2, 34, 0, TAU); g.fill(); g.fillStyle = '#c0c8e8'; g.beginPath(); g.arc(W * 0.83, H * 0.26, 16, 0, TAU); g.fill();   // two moons
+  g.fillStyle = '#1a160e'; g.beginPath(); g.moveTo(0, H * 0.7); for (let x = 0; x <= W; x += 40) g.lineTo(x, H * 0.7 - 30 - Math.sin(x * 0.005) * 40 - Math.sin(x * 0.013 + 1) * 14); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();   // dunes
+  g.restore();
+}
+function zhUltFg(g, c) {
+  const cam = BT && BT.cam; if (!cam) return;
+  const T = c.f, A = c.A, D = c.D, U = ZH_ULT;
+  if (c.futures.length) {   // blue copies closing in, in world space
+    const k = clamp((T - U.futures) / (U.behind - U.futures - 6), 0, 1), e = 1 - Math.pow(1 - k, 2);
+    g.save(); g.translate(W / 2, H / 2); g.scale(cam.z, cam.z); g.translate(-cam.x, -cam.y);
+    for (const q of c.futures) {
+      const x = lerp(q.sx, D.x + (q.sx > D.x ? 70 : -70), e), y = lerp(q.sy, GROUND, e), fc = x < D.x ? 1 : -1;
+      g.globalAlpha = 0.25 + 0.4 * e * (0.7 + 0.3 * Math.sin(T * 0.4 + q.i));
+      drawFigure(g, A.ch, buildPose(A.ch, q.pose), x, y, fc, { mono: q.i % 2 ? ZHB : ZHC });
+      g.globalAlpha = 0.15 * e; drawFigure(g, A.ch, buildPose(A.ch, q.pose), x - fc * 18, y, fc, { mono: ZHB });
+    }
+    g.restore();
+  }
+  if (c.cuts.length) {   // thin exact cut lines over the screen
+    const p = cam.toScreen(D.x, D.y - 120);
+    g.save(); g.translate(p[0], p[1]);
+    for (const q of c.cuts) { g.save(); g.rotate(q.a); g.globalAlpha = q.t / 10; g.fillStyle = '#ffffff'; g.fillRect(-260, -1.5, 520, 3); g.fillStyle = ZHC; g.fillRect(-260, 1.5, 520, 1.5); g.restore(); }
+    g.restore();
+  }
+  if (c.eyes > 0.01) {   // close-up band: blue-on-blue eyes
+    const h = 200 * c.eyes;
+    g.save(); g.fillStyle = '#05070e'; g.fillRect(0, H / 2 - h / 2, W, h); g.beginPath(); g.rect(0, H / 2 - h / 2, W, h); g.clip();
+    g.translate(W / 2, H / 2); g.fillStyle = '#e8c4a4'; g.fillRect(-W / 2, -70, W, 140);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-W / 2, -70, W, 140);
+    for (const sx of [-1, 1]) {
+      g.save(); g.translate(sx * 190, 6);
+      g.fillStyle = '#86b4ff'; g.shadowColor = ZHC; g.shadowBlur = 30 * c.eyes; g.beginPath(); g.ellipse(0, 0, 120, 44, 0, 0, TAU); g.fill();
+      const gr = g.createRadialGradient(0, 0, 4, 0, 0, 44); gr.addColorStop(0, '#02082a'); gr.addColorStop(0.35, '#0a2aa0'); gr.addColorStop(0.8, ZHB); gr.addColorStop(1, ZHC);
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 42, 0, TAU); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(-14, -14, 10, 6, -0.3, 0, TAU); g.fill();
+      g.strokeStyle = OUTLINE; g.lineWidth = 9; g.beginPath(); g.moveTo(-130, -16); g.quadraticCurveTo(0, -70, 130, -20); g.stroke();
+      g.lineWidth = 4; g.beginPath(); g.moveTo(-110, 30); g.quadraticCurveTo(0, 54, 110, 28); g.stroke();
+      g.lineWidth = 10; g.beginPath(); g.moveTo(-130, -80); g.lineTo(130, -86); g.stroke();
+      g.restore();
+    }
+    g.restore();
+  }
+  if (c.storm > 0.01) {   // sandstorm: layered gold haze + streaks blowing across
+    g.save(); g.globalAlpha = Math.min(1, c.storm * 1.05); g.fillStyle = '#b8873e'; g.fillRect(0, 0, W, H);
+    g.globalAlpha = c.storm * 0.6; g.fillStyle = '#e2b25a';
+    for (let i = 0; i < 9; i++) { const y = (i * 91 + T * 3) % (H + 120) - 60; g.beginPath(); g.ellipse(((T * (8 + i)) % (W + 600)) - 300, y, 320, 34 + (i % 3) * 12, 0, 0, TAU); g.fill(); }
+    g.globalAlpha = c.storm * 0.8; g.strokeStyle = '#f6d89a'; g.lineWidth = 2;
+    for (let i = 0; i < 46; i++) { const x = ((i * 233 + T * (18 + (i % 5) * 4)) % (W + 200)) - 100, y = (i * 61) % H; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 40 - (i % 4) * 14, y + 4); g.stroke(); }
+    g.restore();
+  }
+  if (c.bars > 0.01) { g.fillStyle = '#000'; g.fillRect(0, 0, W, 52 * c.bars); g.fillRect(0, H - 52 * c.bars, W, 52 * c.bars); }
+  if (c.flash > 0.01) { g.save(); g.globalAlpha = c.flash * 0.6; g.fillStyle = '#dff0ff'; g.fillRect(0, 0, W, H); g.restore(); }
+}
+
 // ===================== SIX SPECIALS FOR THE CLASSIC FIGHTERS =====================
 // Every fighter now has the full six-slot layout: SP1, ↓→SP1, ↓←SP1, SP2, ↓→SP2, ↓↓SP2.
 // The six classics (Kazuma, Yoru, Sera, Goro, Frog Trinity, Tetsumichi) get a ↓→SP2, Nue's human form gets a ↓↓SP2.
@@ -20206,6 +20683,7 @@ const BALANCE = {
   haze:    { dmg: 1.25, hp: 1050 },
   teke:    { dmg: 0.84, hp: 900 },
   sayo:    { dmg: 1.0, hp: 1000 },
+  zahir: { dmg: 1.0, hp: 990 },
   hibi: { dmg: 1.06, hp: 1020 },
   mobius: { dmg: 1.07, hp: 940 },
   kosei: { dmg: 0.9, hp: 980 },
@@ -20252,7 +20730,7 @@ const THROW_STYLE = {
   saint: ['spin', 'CRIMSON WALTZ'], borgar: ['slam', 'ANVIL DROP'], buzzu: ['knee', 'CHAIN RIP'], reika: ['knee', 'ICE KNEE'],
   yamika: ['blast', 'SEALED PALM'], lunaria: ['toss', 'MOON TOSS'], honored: ['blast', 'RED REPEL'], hollow: ['slam', 'HOLLOW CRUSH'],
   kanae: ['knee', 'UGLY KNEE'], tokine: ['spin', 'CLOCK HAND'], aimi: ['toss', 'LOVE TOSS'], hachi: ['slam', 'TALL SHADOW'],
-  kuchi: ['knee', 'SNIP & KICK'], jackpot: ['spin', 'HOUSE SPIN'], haze: ['blast', 'SMOKE RING'], teke: ['slam', 'RAILWAY DRAG'], haunted: ['slam', 'SHOW\'S OVER'], sayo: ['spin', 'STENCIL SPIN'], hibi: ["slam", "PAPER FOLD"], mobius: ["spin", "DREAM TOSS"], kosei: ["slam", "HILT THROW"], enji: ["slam", "ASH SLAM"], tsubaki: ["spin", "BAT SPIN"],
+  kuchi: ['knee', 'SNIP & KICK'], jackpot: ['spin', 'HOUSE SPIN'], haze: ['blast', 'SMOKE RING'], teke: ['slam', 'RAILWAY DRAG'], haunted: ['slam', 'SHOW\'S OVER'], sayo: ['spin', 'STENCIL SPIN'], zahir: ["spin", "SANDFALL"], hibi: ["slam", "PAPER FOLD"], mobius: ["spin", "DREAM TOSS"], kosei: ["slam", "HILT THROW"], enji: ["slam", "ASH SLAM"], tsubaki: ["spin", "BAT SPIN"],
 };
 function throwMove() {
   return {
@@ -25297,6 +25775,12 @@ tsubaki: [   // black outfit + silver hair (greys), red accents
     { n: 'MOONLESS', rules: [{ h: [0, 360], s: 0.12, lm: 0.85 }] },
     { n: 'GLASS DOLL', glow: '#ffffff', rules: [{ h: [0, 360], s: 0.3, la: 0.22 }] },
   ],
+  zahir: [   // dark grey suit, brown cloak, gold sand, blue eyes
+    { n: 'NIGHT WATCH', rules: [{ h: [10, 50], hue: 225, s: 0.9 }] },
+    { n: 'RED DUNES', rules: [{ h: [10, 50], hue: 8, s: 1.4 }] },
+    { n: 'BONE', rules: [{ h: [0, 360], s: 0.08, lm: 1.6 }] },
+    { n: 'EMBER SIGHT', glow: '#ffa040', rules: [{ h: [200, 240], hue: 28, s: 1.1 }] },
+  ],
   hibi: [   // paper white + form clothes (orange, grey, white, brown)
     { n: 'BLUEPRINT', rules: [{ h: [0, 360], hue: 215, s: 0.9 }] },
     { n: 'SEPIA', rules: [{ h: [0, 360], hue: 35, s: 0.5, lm: 0.9 }] },
@@ -26061,6 +26545,7 @@ const ARC = {
   enji: { n: 'SNOWBOUND', jp: '雪原', pal: { coat: '#e8e4dc', coat2: '#b8b0a4', top: '#e8e4dc', scarf: '#2a6ad8', scarf2: '#1a4a9a', belt: '#6a4a30', leg: '#4a4a5a' } },
   kosei: { n: 'TRAVELER', jp: '旅人', pal: { top: '#6a4a34', uarm: '#6a4a34', farm: '#6a4a34', leg: '#4a3a2a', patch: '#8a6a4a', band: '#c8302a', belt: '#1a1a1a' } },
   mobius: { n: 'SLEEPWALKER', jp: '夢遊病', pal: { top: '#22202a', check: '#f0f0f0', uarm: '#22202a', farm: '#f0f0f0', hair: '#22202a', hair2: '#f0f0f0', smoke: '#3a3a44', smoke2: '#8a8a94', accent: '#ff4a8a', paint: '#ff4a8a', eye: '#ff4a8a', ring2: '#ff4a8a' } },
+  zahir: { n: 'EXILED HEIR', jp: '追放の後継者', pal: { top: '#2a3e30', uarm: '#2a3e30', farm: '#2a3e30', leg: '#22302a', warm: '#22302a', cloak: '#141c18', cloak2: '#2a3a30', strap: '#b8923a', belt: '#1a1a1a', boot: '#1a1a1a', foot: '#1a1a1a', tube: '#b8923a' } },
   hibi: { n: 'HOMEWORK', jp: '宿題', pal: { skin: '#eef2fa', hand: '#eef2fa', hair: '#2a3a6a', hair2: '#1a2a5a', cap: '#3a6ad8', tie: '#3a6ad8' } },
 };
 
@@ -26923,6 +27408,7 @@ const TITLE_TOP = {
   haze: ['ZERO VISIBILITY', '視界ゼロ'], teke: ['THE LAST TRAIN', '最終電車'], haunted: ['THEY ALWAYS COME BACK', '彼らは必ず戻る'],
   sayo: ['NO REGRETS, ONLY INK', '後悔なき墨'],
   hibi: ["THE ONE WHO GREW UP", "大人になった少年"],
+  zahir: ["THE FUTURE IS MINE", "未来は我が手に"],
   mobius: ["MASTER OF THE ENDLESS DREAM", "終わらぬ夢の主"],
   kosei: ["SWORD SAINT", "剣聖"],
   enji: ["THE FIRE THAT NEVER DIES", "消えぬ炎"],
@@ -27214,6 +27700,12 @@ cosAdd('mobius', { c: '#b89aff', c2: '#2ad0c0', pt: 'spark', snd: 'boing' }, P =
     mk('OUT OF THE RIFT', '裂け目から', TPL.warp(P, 'fold', 'laugh', { snd: 'rift' }), { line: 'Peekaboo! Wrong side!' })],
   w: [mk('HEE HEE', 'ひひ', TPL.poses(P, ['laugh', ['bang', F => { CFX.snd('snap'); CFX.burst(F, P.c2, 16, 9, 150); }], 'laugh'], null, { step: 30 }), { line: 'Again! Again!' }),
     mk('TAKE A BOW', 'お辞儀', TPL.poses(P, ['stance', ['bow', F => CFX.snd('boing')], 'bow'], null, { step: 36 }), { loop: [ambient('spark', P.c, 14, 60, 220, 2)] })],
+}));
+cosAdd('zahir', { c: '#4a9cff', c2: '#e2b25a', pt: 'spark', snd: 'wind' }, P => ({
+  i: [mk('MIRAGE', '蜃気楼', TPL.walk(P, null, 'calm', {}), { line: 'I have already seen how this ends.' }),
+    mk('OPEN EYES', '開眼', TPL.poses(P, ['path', ['path', F => { CFX.snd('chime'); CFX.burst(F, P.c, 14, 8, 150); }], 'stance'], null, { step: 34 }), { line: '...There you are.' })],
+  w: [mk('KNIFE LOWERED', '静寂', TPL.poses(P, ['slash', ['calm', F => CFX.snd('wind')], 'calm'], null, { step: 38 }), { line: 'Every path led here.' }),
+    mk('DESERT WIND', '砂風', TPL.poses(P, ['kneel', ['calm', F => { CFX.snd('wind'); CFX.burst(F, P.c2, 16, 8, 160); }], 'calm'], null, { step: 34 }), { loop: [ambient('spark', P.c2, 14, 60, 220, 2)] })],
 }));
 cosAdd('hibi', { c: '#ffb860', c2: '#f2ecdc', pt: 'petal', snd: 'cardFlick' }, P => ({
   i: [mk('FIRST PAGE', '一頁目', TPL.poses(P, ['remember', ['stance', F => CFX.snd('cardFlick')], 'stance'], null, { step: 36 }), { line: '...Is it my turn already?' }),
@@ -28059,6 +28551,7 @@ const COMBO_BOOK = {"kazuma":[["",[["EASY","L → M → H → SP1 (Blazing Knuck
 "haze":[["",[["EASY","L → M → H → SP1 (Nicotine Rush)",18,4,"any range"],["MEDIUM","L → L → M → H → SP2 (Heavy Hit)",24,5,"huge knockback · wall splat"],["HARD","M → L+H → hold ↑ → M → H (air)",20,4,"hits everyone"],["SOUL","L → L → L → M → H → SP1+SP2 (Zero Visibility)",41,15,""]]],["SMOKE",[["HOTBOX","in his Hotbox: L → M → H → SP2 (Heavy Hit, fast pull)",24,4,"they are slowed inside"],["COUGH","foe coughs in his smoke → L → M → H → SP2",24,4,"stand still unguarded = cough"],["STEP","foe in smoke: ↓←SP1 (Smoke Step) → L (Vapor Kick)",5,1,"he steps out behind them"]]]],
 "tsubaki":[["",[["EASY","L → M → H → SP1 (Wing Rend)",18,0,"dash-cut, side switch"],["MEDIUM","L → L → L → M → H → SP1",19,0,""],["MEDIUM","L → M → H → SP1 → SP1 (Second Bite)",24,0,"needs HUNGER (50+ Bloodlust)"],["HARD","L → M → L+H → hold ↑ → L → M → H (air)",18,0,""],["SOUL","L → L → M → H → SP1 → SP1+SP2",43,0,""]]]],
 "enji":[["",[["EASY","L → M → H → SP1 (Fire Punch)",22,0,"wall splat in the corner"],["MEDIUM","L → L → M → H → SP1",22,0,""],["MEDIUM","L → M → H → ↓→SP1 (Ember Rush)",22,0,"costs 3% HP, +20 HEAT"],["HARD","M → L+H → hold ↑ → M → H (air)",19,0,""],["SOUL","L → L → M → H → SP1 → SP1+SP2",44,0,"more with HEAT"]]]],
+"zahir":[["",[["EASY","L → M → H → ↓→SP1 (Fang Strike)",22,0,"fast, short reach"],["MEDIUM","L → M → H → ↓→SP2 (Sands of Judgment)",24,0,"knockdown ender"],["MEDIUM","↓→SP1 → L → M → H → ↓→SP2",26,0,"Fang Strike chains back into L / M"],["HARD","L → M → L+H → hold ↑ → L → M → H (air)",20,0,""],["SOUL","L → L → M → H → ↓→SP1 → SP1+SP2",48,0,""]]],["READ",[["READ","evade with SP1 → ↓→SP1 (2 hits, +35%) → L → M → H → ↓→SP2",30,0,"after a READ"],["FUTURES","3 VISIONS: L → M → H → ↓↓SP2 (A Thousand Futures)",30,0,"6 strikes"]]]],
 "kosei":[["",[["EASY","L → M → H → SP1 (Iai Draw)",24,0,"long reach"],["MEDIUM","L → L → L → M → H → SP1",24,0,""],["MEDIUM","L → M → H → SP2 (Rising Moon) → jump → air H",24,0,"NITO launches higher"],["HARD","L → M → L+H → hold ↑ → L → M → H (air)",22,0,""],["SOUL","L → L → M → H → SP1 → SP1+SP2",46,0,"MUSHIN adds a 2nd cut"]]]],
 "mobius":[["",[["EASY","L → M → H → SP1 (Wink Bolt)",22,0,"the bolt curves once"],["MEDIUM","L → L → L → M → H → SP1",24,0,""],["MEDIUM","↓→SP1 (rift) → L → M → SP2 (Fold Space)",22,0,"fold pops out of the rift"],["HARD","M → L+H → hold ↑ → M → H (air)",22,0,""],["SOUL","L → L → M → H → SP1 → SP1+SP2",44,0,"Nightmare Carnival"]]]],
 "hibi":[["",[["EASY","L → M → H → SP1 (Paper Plane)",22,0,"changes with the form"],["MEDIUM","L → L → L → M → H → SP1",24,0,""],["MEDIUM","L → M → H → SP2 (Rising Page)",22,0,"launches"],["HARD","L → M → ↓→SP1 (Growing Pains)",22,0,"ADULT: briefcase knockdown"],["SOUL","L → L → M → H → SP1 → SP1+SP2",44,0,"The Inner Voice"]]]],
@@ -28347,6 +28840,10 @@ tsubaki: { riv: 'aimi',
     pre: [{ s: null, t: 'Somebody fell asleep and dreamed of a tournament. Something in the dream woke up instead.' }, { s: 'p', t: 'So many new toys! Hee hee... who wants to play first?' }],
     vs: [{ s: 'r', t: 'You do not belong under my moon, little jester.' }, { s: 'p', t: 'Your moon? In MY dream? How rude!' }, { s: 'r', t: 'Then I will wake you up.' }, { s: 'p', t: 'Nobody wakes up from me~' }],
     end: [{ s: null, t: 'One after another, the fighters fell asleep where they stood.' }, { s: 'p', t: 'The best part of a dream? It never has to end!' }, { s: null, t: 'Somewhere, a sleeper turned over and smiled without knowing why. The carnival lights stayed on.' }] },
+  zahir: { riv: 'tokine',
+    pre: [{ s: null, t: 'A deep desert under two moons. A young warrior wakes from a dream he has had a hundred times.' }, { s: 'p', t: 'A tournament of the strongest. ...I have already seen it. I still have to walk there.' }],
+    vs: [{ s: 'r', t: 'Your eyes... you are looking past me. At what comes after.' }, { s: 'p', t: 'You bend time. I only see where it goes.' }, { s: 'r', t: 'Then you know how this ends?' }, { s: 'p', t: 'I know every way it ends. I am choosing one.' }],
+    end: [{ s: null, t: 'Not one attack touched him that he had not seen coming.' }, { s: 'p', t: 'Every path led here. ...And beyond here, there is only sand.' }, { s: null, t: 'He pulled up his hood and walked back into the desert. Behind him, the wind erased his footprints.' }] },
   hibi: { riv: 'kazuma',
     pre: [{ s: null, t: 'A page torn out of a notebook blew into the arena. When it landed, it stood up.' }, { s: 'p', t: 'Everyone here is so strong... maybe if I fight, I\'ll find out who I\'m supposed to be.' }],
     vs: [{ s: 'r', t: 'Huh? A kid made of paper? Go home, this is dangerous!' }, { s: 'p', t: 'I keep growing up whether I want to or not. Let me at least choose this.' }, { s: 'r', t: '...Alright. Then give it everything!' }],
@@ -29788,6 +30285,7 @@ const FCLASSES = {
 };
 const FCLASS_ORDER = ['rushdown', 'zoner', 'grappler', 'trickster', 'control', 'allround'];
 const FIGHTER_CLASS = {
+  zahir: 'allround',
   hibi: 'allround',
   mobius: 'trickster',
   kosei: 'allround',
@@ -29887,7 +30385,7 @@ const SURV_CFG = {
   survival: { name: 'SURVIVAL', jp: 'サバイバル', heal: 0.15, perfect: 0.10, bossEvery: 10, desc: 'Endless one-round fights. Your HP carries over, each win heals a little. How far can you go?' },
   boss: { name: 'BOSS RUSH', jp: 'ボスラッシュ', heal: 0.30, perfect: 0.10, n: 7, hpMul: 1.5, dmgMul: 1.2, desc: 'Seven powered-up bosses in a row on HARD. Beat them all as fast as you can.' },
 };
-const SURV_BOSS_POOL = ['saint', 'lunaria', 'kuchi', 'hachi', 'tokine', 'yamika', 'reika', 'buzzu', 'jackpot', 'haze', 'teke', 'haunted', 'sayo', 'hibi', 'mobius', 'kosei', 'enji', 'tsubaki'];
+const SURV_BOSS_POOL = ['saint', 'lunaria', 'kuchi', 'hachi', 'tokine', 'yamika', 'reika', 'buzzu', 'jackpot', 'haze', 'teke', 'haunted', 'sayo', 'zahir', 'hibi', 'mobius', 'kosei', 'enji', 'tsubaki'];
 const SURV_BOSS_FINAL = ['honored', 'hollow'];
 Object.assign(CLOUD_ERR, { BAD_SCORE: 'Score rejected by the server.', BAD_MODE: 'Score rejected by the server.' });
 const survFmt = f => { const s = Math.floor(f / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -30412,7 +30910,7 @@ class TrialBattle extends Battle {
 }
 
 // generated by tests/gen_trials.js (bot-verified) — COMBO TRIALS per fighter
-const COMBO_TRIALS = {"kazuma":[{"tier":"BASICS","seq":["L","M","H"],"dmg":171,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondBlaze"],"dmg":283,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":238,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":533,"hits":20}],"jackpot":[{"tier":"BASICS","seq":["L","M","H"],"dmg":172,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":225,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":248,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":240,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":293,"hits":14}],"yoru":[{"tier":"BASICS","seq":["L","M","H"],"dmg":153,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":219,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","shadowReturn"],"dmg":245,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":196,"hits":4},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":611,"hits":15}],"sera":[{"tier":"BASICS","seq":["L","M","H"],"dmg":182,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":272,"hits":5},{"tier":"MEDIUM","seq":["L","L","M","H","sp2d"],"dmg":275,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":253,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":349,"hits":15}],"goro":[{"tier":"BASICS","seq":["L","M","H"],"dmg":167,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1","oniToss"],"dmg":279,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":230,"hits":6},{"tier":"SOUL","seq":["ult"],"dmg":323,"hits":3}],"frogs":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":252,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":270,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":198,"hits":6},{"tier":"SOUL","seq":["M","H","sp2f","ult"],"dmg":481,"hits":15}],"conductor":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","throughTrain"],"dmg":222,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":197,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2f","ult"],"dmg":446,"hits":8}],"cardmaster":[{"tier":"BASICS","seq":["L","M","H"],"dmg":152,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":214,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":219,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":209,"hits":6},{"tier":"SOUL","seq":["L","M","H","sp2f","ult"],"dmg":567,"hits":18}],"nue":[{"tier":"BASICS","seq":["L","M","H"],"dmg":141,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2d"],"dmg":201,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":196,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":487,"hits":22}],"saint":[{"tier":"BASICS","seq":["L","M","H"],"dmg":114,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":151,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondFang"],"dmg":178,"hits":6},{"tier":"HARD","seq":["M","sp1f","sp2d"],"dmg":111,"hits":3},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":365,"hits":15}],"borgar":[{"tier":"BASICS","seq":["L","M","H"],"dmg":162,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":256,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2f"],"dmg":256,"hits":5},{"tier":"HARD","seq":["M","counter","jM","jH"],"dmg":216,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","counter","ult"],"dmg":484,"hits":13}],"buzzu":[{"tier":"BASICS","seq":["L","M","H"],"dmg":137,"hits":4},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":156,"hits":10},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":180,"hits":12},{"tier":"HARD","seq":["L","M","H","sp1","sp1f"],"dmg":163,"hits":11},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":428,"hits":19}],"reika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":185,"hits":3},{"tier":"EASY","seq":["L","M","H","counter"],"dmg":250,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","counter"],"dmg":262,"hits":8},{"tier":"HARD","seq":["L","M","sp1f","H","counter"],"dmg":254,"hits":7},{"tier":"SOUL","seq":["L","L","L","M","H","sp1f","ult"],"dmg":556,"hits":15}],"yamika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":216,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":234,"hits":6},{"tier":"HARD","seq":["sp2f","H","sp1"],"dmg":223,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":483,"hits":12}],"lunaria":[{"tier":"BASICS","seq":["L","M","H"],"dmg":178,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":268,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2"],"dmg":272,"hits":5},{"tier":"HARD","seq":["counter","H","sp1"],"dmg":204,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","counter","ult"],"dmg":541,"hits":15}],"honored":[{"tier":"BASICS","seq":["L","M","H"],"dmg":217,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":310,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":318,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":303,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2","ult"],"dmg":594,"hits":18}],"hollow":[{"tier":"BASICS","seq":["L","M","H"],"dmg":209,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":259,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":278,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":268,"hits":4},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":535,"hits":13}],"kanae":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":292,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":294,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":552,"hits":12}],"tokine":[{"tier":"BASICS","seq":["L","M","H"],"dmg":189,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":230,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":249,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":264,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":515,"hits":20}],"aimi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":229,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","dashShot"],"dmg":270,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":247,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":454,"hits":8}],"hachi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":205,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":258,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":276,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":286,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":350,"hits":7}],"kuchi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":214,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["M","H","sp1","ult"],"dmg":302,"hits":15}],"haze":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":227,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":250,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":513,"hits":15}],"teke":[{"tier":"BASICS","seq":["L","M","H"],"dmg":135,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":162,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","rushSlash"],"dmg":196,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":188,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":366,"hits":10}],"haunted":[{"tier":"BASICS","seq":["L","M","H"],"dmg":165,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":218,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":229,"hits":6},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":455,"hits":11}],"sayo":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":192,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":209,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":467,"hits":10}],"tsubaki":[{"tier":"BASICS","seq":["L","M","H"],"dmg":124,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":181,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":193,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":181,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":427,"hits":7}],"enji":[{"tier":"BASICS","seq":["L","M","H"],"dmg":148,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":222,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1"],"dmg":225,"hits":5},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":191,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":438,"hits":7}],"kosei":[{"tier":"BASICS","seq":["L","M","H"],"dmg":160,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":235,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":239,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":223,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":462,"hits":7}],"mobius":[{"tier":"BASICS","seq":["L","M","H"],"dmg":162,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":205,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":219,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":208,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":482,"hits":11}],"hibi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":150,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":191,"hits":6},{"tier":"MEDIUM","seq":["L","L","M","H","sp1f"],"dmg":198,"hits":7},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":193,"hits":4},{"tier":"SOUL","seq":["M","H","sp1","ult"],"dmg":396,"hits":8}]};
+const COMBO_TRIALS = {"kazuma":[{"tier":"BASICS","seq":["L","M","H"],"dmg":171,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondBlaze"],"dmg":283,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":238,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":533,"hits":20}],"jackpot":[{"tier":"BASICS","seq":["L","M","H"],"dmg":172,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":225,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":248,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":240,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":293,"hits":14}],"yoru":[{"tier":"BASICS","seq":["L","M","H"],"dmg":153,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":219,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","shadowReturn"],"dmg":245,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":196,"hits":4},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":611,"hits":15}],"sera":[{"tier":"BASICS","seq":["L","M","H"],"dmg":182,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":272,"hits":5},{"tier":"MEDIUM","seq":["L","L","M","H","sp2d"],"dmg":275,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":253,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":349,"hits":15}],"goro":[{"tier":"BASICS","seq":["L","M","H"],"dmg":167,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":244,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1","oniToss"],"dmg":279,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":230,"hits":6},{"tier":"SOUL","seq":["ult"],"dmg":323,"hits":3}],"frogs":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":252,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":270,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":198,"hits":6},{"tier":"SOUL","seq":["M","H","sp2f","ult"],"dmg":481,"hits":15}],"conductor":[{"tier":"BASICS","seq":["L","M","H"],"dmg":142,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2","throughTrain"],"dmg":222,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":197,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2f","ult"],"dmg":446,"hits":8}],"cardmaster":[{"tier":"BASICS","seq":["L","M","H"],"dmg":152,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":214,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":219,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":209,"hits":6},{"tier":"SOUL","seq":["L","M","H","sp2f","ult"],"dmg":567,"hits":18}],"nue":[{"tier":"BASICS","seq":["L","M","H"],"dmg":141,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2d"],"dmg":193,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2d"],"dmg":201,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":196,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":487,"hits":22}],"saint":[{"tier":"BASICS","seq":["L","M","H"],"dmg":114,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":151,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","secondFang"],"dmg":178,"hits":6},{"tier":"HARD","seq":["M","sp1f","sp2d"],"dmg":111,"hits":3},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":365,"hits":15}],"borgar":[{"tier":"BASICS","seq":["L","M","H"],"dmg":162,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":256,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2f"],"dmg":256,"hits":5},{"tier":"HARD","seq":["M","counter","jM","jH"],"dmg":216,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","counter","ult"],"dmg":484,"hits":13}],"buzzu":[{"tier":"BASICS","seq":["L","M","H"],"dmg":137,"hits":4},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":156,"hits":10},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":180,"hits":12},{"tier":"HARD","seq":["L","M","H","sp1","sp1f"],"dmg":163,"hits":11},{"tier":"SOUL","seq":["L","L","L","M","H","sp2f","ult"],"dmg":428,"hits":19}],"reika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":185,"hits":3},{"tier":"EASY","seq":["L","M","H","counter"],"dmg":250,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","counter"],"dmg":262,"hits":8},{"tier":"HARD","seq":["L","M","sp1f","H","counter"],"dmg":254,"hits":7},{"tier":"SOUL","seq":["L","L","L","M","H","sp1f","ult"],"dmg":556,"hits":15}],"yamika":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":216,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":234,"hits":6},{"tier":"HARD","seq":["sp2f","H","sp1"],"dmg":223,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":483,"hits":12}],"lunaria":[{"tier":"BASICS","seq":["L","M","H"],"dmg":178,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2"],"dmg":268,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp2"],"dmg":272,"hits":5},{"tier":"HARD","seq":["counter","H","sp1"],"dmg":204,"hits":3},{"tier":"SOUL","seq":["L","L","L","M","H","counter","ult"],"dmg":541,"hits":15}],"honored":[{"tier":"BASICS","seq":["L","M","H"],"dmg":217,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":310,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":318,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":303,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp2","ult"],"dmg":594,"hits":18}],"hollow":[{"tier":"BASICS","seq":["L","M","H"],"dmg":209,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":259,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":278,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":268,"hits":4},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":535,"hits":13}],"kanae":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp2f"],"dmg":292,"hits":6},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp2f"],"dmg":294,"hits":8},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","sp1","ult"],"dmg":552,"hits":12}],"tokine":[{"tier":"BASICS","seq":["L","M","H"],"dmg":189,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":230,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":249,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":264,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":515,"hits":20}],"aimi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":177,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":229,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","dashShot"],"dmg":270,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":247,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":454,"hits":8}],"hachi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":205,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":258,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":276,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":286,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":350,"hits":7}],"kuchi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":214,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["M","H","sp1","ult"],"dmg":302,"hits":15}],"haze":[{"tier":"BASICS","seq":["L","M","H"],"dmg":195,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":227,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":250,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":272,"hits":6},{"tier":"SOUL","seq":["L","L","L","M","H","ult"],"dmg":513,"hits":15}],"teke":[{"tier":"BASICS","seq":["L","M","H"],"dmg":135,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":162,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1","rushSlash"],"dmg":196,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":188,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":366,"hits":10}],"haunted":[{"tier":"BASICS","seq":["L","M","H"],"dmg":165,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":204,"hits":5},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":218,"hits":7},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":229,"hits":6},{"tier":"SOUL","seq":["M","H","sp2","ult"],"dmg":455,"hits":11}],"sayo":[{"tier":"BASICS","seq":["L","M","H"],"dmg":161,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":192,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":209,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":225,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp2","ult"],"dmg":467,"hits":10}],"tsubaki":[{"tier":"BASICS","seq":["L","M","H"],"dmg":124,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":181,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":193,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":181,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":427,"hits":7}],"enji":[{"tier":"BASICS","seq":["L","M","H"],"dmg":148,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":222,"hits":4},{"tier":"MEDIUM","seq":["L","L","M","H","sp1"],"dmg":225,"hits":5},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":191,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":438,"hits":7}],"kosei":[{"tier":"BASICS","seq":["L","M","H"],"dmg":160,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":235,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":239,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":223,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":462,"hits":7}],"mobius":[{"tier":"BASICS","seq":["L","M","H"],"dmg":162,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1"],"dmg":205,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1"],"dmg":219,"hits":6},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":208,"hits":4},{"tier":"SOUL","seq":["L","L","M","H","sp1","ult"],"dmg":482,"hits":11}],"hibi":[{"tier":"BASICS","seq":["L","M","H"],"dmg":150,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":191,"hits":6},{"tier":"MEDIUM","seq":["L","L","M","H","sp1f"],"dmg":198,"hits":7},{"tier":"HARD","seq":["M","LH","jM","jH"],"dmg":193,"hits":4},{"tier":"SOUL","seq":["M","H","sp1","ult"],"dmg":396,"hits":8}],"zahir":[{"tier":"BASICS","seq":["L","M","H"],"dmg":165,"hits":3},{"tier":"EASY","seq":["L","M","H","sp1f"],"dmg":215,"hits":4},{"tier":"MEDIUM","seq":["L","L","L","M","H","sp1f"],"dmg":227,"hits":6},{"tier":"HARD","seq":["L","M","LH","jL","jM","jH"],"dmg":229,"hits":6},{"tier":"SOUL","seq":["L","L","M","H","sp1f","ult"],"dmg":475,"hits":13}]};
 
 // ===================== TOURNAMENT (title → FIGHT ◀ TOURNAMENT ▶) =====================
 // Local single-elimination bracket for 4–8 entrants on one device. Each entrant is a human (picks a

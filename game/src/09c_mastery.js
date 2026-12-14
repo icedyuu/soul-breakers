@@ -272,6 +272,12 @@ tsubaki: [   // black outfit + silver hair (greys), red accents
     { n: 'MOONLESS', rules: [{ h: [0, 360], s: 0.12, lm: 0.85 }] },
     { n: 'GLASS DOLL', glow: '#ffffff', rules: [{ h: [0, 360], s: 0.3, la: 0.22 }] },
   ],
+  zahir: [   // dark grey suit, brown cloak, gold sand, blue eyes
+    { n: 'NIGHT WATCH', rules: [{ h: [10, 50], hue: 225, s: 0.9 }] },
+    { n: 'RED DUNES', rules: [{ h: [10, 50], hue: 8, s: 1.4 }] },
+    { n: 'BONE', rules: [{ h: [0, 360], s: 0.08, lm: 1.6 }] },
+    { n: 'EMBER SIGHT', glow: '#ffa040', rules: [{ h: [200, 240], hue: 28, s: 1.1 }] },
+  ],
   hibi: [   // paper white + form clothes (orange, grey, white, brown)
     { n: 'BLUEPRINT', rules: [{ h: [0, 360], hue: 215, s: 0.9 }] },
     { n: 'SEPIA', rules: [{ h: [0, 360], hue: 35, s: 0.5, lm: 0.9 }] },
