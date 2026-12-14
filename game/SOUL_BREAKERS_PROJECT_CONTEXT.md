@@ -650,6 +650,15 @@ The test scripts are in `tests/` inside the source zip. Run each with node and P
 - CPU tags out a hurt fighter sometimes. HUD partner panel at y 118 under each health bar; move-name callouts shift down 40 px in tag battles (`FX.calloutDy`).
 - Test: `tests/tag.js [frames]` (mechanics checks, CPU tag match to results, random-input tag fuzz with every fighter on both sides).
 
+## TAG FUSION ultimates (`src/09i_tagz_fusion.js`, 2026-12-14)
+
+- Beni wanted special duo ultimates for 2v2 TAG (only hand-made pairs, no generic duo ult). Six pairs (`FUSIONS`, order-free): KAZUMA+YORU **CRIMSON LILY INFERNO** (fire lily), HACHISHAKUSAMA+KUCHISAKE-ONNA **URBAN LEGEND: AFTER DARK** (hat shadow, red X cut), TEKE TEKE+HAUNTED FOUR **THE MIDNIGHT LAST SHOW** (stage + last train headlight), SERA+LUNARIA **ECLIPSE TEMPEST** (moon eclipse + lightning pillar), KUON+THE HOLLOW **SEALED INFINITY** (void rings + seal), ENJI+KOSEI **BURNING SINGLE STROKE** (one screen-wide cut + fire).
+- Input: **TAG + SP1/SP2** with 100 meter and the partner alive (any order: a lone TAG waits `FUSION.WAIT` = 3 frames for the SP press; an SP pressed first converts the special in its first 4 frames, cooldown/meter refunded). Also cancels out of a connected normal/special inside its cancel window. Wrapped `Battle.tryTag` + `startFusion(i)`; nothing new in the net input (TAG/SP bits exist), fully deterministic.
+- The move is a hidden (non-enumerable) `ch.moves.fusion` (`fusionEnsure`), so move lists / tests / combo book don't see it; `restoreSnap` still finds it. Startup like an ult (super freeze with a DOUBLE cut-in, 8f dash, blockable/whiffable); on hit `CINE.fusion` (258 f): partner (a temporary `Fighter`, drawn in the cine fg) drops in behind the foe, 4-hit pincer, launch, 4 aerial crossfire hits, both charge beams into a two-colour emblem with the name banner, themed finisher + sfx, one line each, partner leaves. Damage 4x14 + 20 + 4x14 + 160 base (x dmgMult) = ~250-385, a bit above normal ults (avg ~290). Point fighter stays in; no tag cooldown change.
+- HUD: under the partner panel "FUSION READY · <TAG> + <SP2>" (or the fusion name greyed out). Character select + VS screen show "★ FUSION: name" for a fusion team. CPU tag teams use it sometimes when close.
+- Add a pair: one entry in `FUSIONS` (+ theme in `fusionMotif`/`fusionBg`/`fusionFg`, `FUSION_SFX`). A fighter can be in several pairs (move is redefined per pair).
+- Test: `tests/fusion.js` (input orders, conditions, cancel, whiff, all 6 pairs both orders both sides, draws). `SB_NET_TAG=1 SB_NET_P1=honored node netplay.js` makes the host team KUON+HOLLOW and the bot tries fusions (prints "fusions in match").
+
 ## Fighter classes on character select (`src/09j_classes.js`, 2026-11-27)
 - Six classes with a symbol: RUSHDOWN (bolt), ZONER (crosshair), GRAPPLER (crushing arrows), TRICKSTER (sparkle), CONTROL (hourglass), ALL-ROUNDER (shield). Round badge on the bottom edge of every select tile (dimmed when locked).
 - Legend: 3 + 3 entries beside the short last grid row; when the rows are full it falls back to two lines under RANDOM. The class of the hovered fighter(s) lights up.
