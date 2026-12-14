@@ -40,10 +40,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (!this.bot) { const fake = Object.create(this); fake.inputs = [{}, {}]; this.bot = new CpuBot(fake, 2, this.lp); }
         this.bot.tick(); const v = this.bot.v;
         if (this.team && Math.random() < 0.012) v.btn.press.add('tag');
+        if (this.team && typeof fusionArmed === 'function' && fusionArmed(this, this.lp || 0) && Math.random() < 0.03) { v.btn.press.add('tag'); v.btn.press.add('sp2'); }   // fusion teams: try the fusion ultimate
         const r = netEncode(v.l, v.r, v.u, v.d, a => !!v.btn.held[a], a => v.btn.press.has(a));
         v.btn.press.clear(); return r;
       };
       const st = NetBattle.prototype.netStep;
+      window.FUS = {}; if (Battle.prototype.startFusion) { const sf = Battle.prototype.startFusion; Battle.prototype.startFusion = function (i) { const r = sf.call(this, i); if (r && this instanceof NetBattle) FUS[Net.match] = (FUS[Net.match] || 0) + 1; return r; }; }
       window.TAGS = {}; NetBattle.prototype.netStep = function () { const f = this.simF, k = this.p1 && this.p1.ch.id + this.p2.ch.id; st.call(this); if (this.stateHash) { HLOG.push([Net.match, f, this.stateHash()]); } if (scene === this && k !== this.p1.ch.id + this.p2.ch.id) TAGS[Net.match] = (TAGS[Net.match] || 0) + 1; };
     });
     return p;
@@ -145,6 +147,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const rpOk = rpA === '0 bad, ' + String(rA.wins).replace(',', '-') && rpB === rpA;
     console.log(`  stored replays: host ${rpA} · guest ${rpB} ${rpOk ? 'OK' : 'FAIL'}`);
     const tags = await A.evaluate(m => TAGS[m] || 0, m); if (TAG) console.log(`  tags in match ${m}: ${tags}`);
+    if (TAG) { const fu = [await A.evaluate(m => FUS[m] || 0, m), await Bp.evaluate(m => FUS[m] || 0, m)]; console.log(`  fusions in match ${m}: host ${fu[0]} guest ${fu[1]}`); }
     results.push({ ok: (!TAG || tags > 0) && specOk && rpOk && rated && diff < 0 && rA.won !== rB.won && cmp > 600 && String(rA.wins) === String(rB.wins) });
     if (m < MATCHES) { await A.evaluate(() => { scene.t = 99; Mouse.x = scene.menu.rect(0).x + 10; Mouse.y = scene.menu.rect(0).y + 10; Mouse.clicked = true; }); await Bp.keyboard.press('Enter'); }
   }
