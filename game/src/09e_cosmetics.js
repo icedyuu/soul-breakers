@@ -17,6 +17,7 @@ const TITLE_TOP = {
   haze: ['ZERO VISIBILITY', '視界ゼロ'], teke: ['THE LAST TRAIN', '最終電車'], haunted: ['THEY ALWAYS COME BACK', '彼らは必ず戻る'],
   sayo: ['NO REGRETS, ONLY INK', '後悔なき墨'],
   hibi: ["THE ONE WHO GREW UP", "大人になった少年"],
+  zahir: ["THE FUTURE IS MINE", "未来は我が手に"],
   mobius: ["MASTER OF THE ENDLESS DREAM", "終わらぬ夢の主"],
   kosei: ["SWORD SAINT", "剣聖"],
   enji: ["THE FIRE THAT NEVER DIES", "消えぬ炎"],
@@ -308,6 +309,12 @@ cosAdd('mobius', { c: '#b89aff', c2: '#2ad0c0', pt: 'spark', snd: 'boing' }, P =
     mk('OUT OF THE RIFT', '裂け目から', TPL.warp(P, 'fold', 'laugh', { snd: 'rift' }), { line: 'Peekaboo! Wrong side!' })],
   w: [mk('HEE HEE', 'ひひ', TPL.poses(P, ['laugh', ['bang', F => { CFX.snd('snap'); CFX.burst(F, P.c2, 16, 9, 150); }], 'laugh'], null, { step: 30 }), { line: 'Again! Again!' }),
     mk('TAKE A BOW', 'お辞儀', TPL.poses(P, ['stance', ['bow', F => CFX.snd('boing')], 'bow'], null, { step: 36 }), { loop: [ambient('spark', P.c, 14, 60, 220, 2)] })],
+}));
+cosAdd('zahir', { c: '#4a9cff', c2: '#e2b25a', pt: 'spark', snd: 'wind' }, P => ({
+  i: [mk('MIRAGE', '蜃気楼', TPL.walk(P, null, 'calm', {}), { line: 'I have already seen how this ends.' }),
+    mk('OPEN EYES', '開眼', TPL.poses(P, ['path', ['path', F => { CFX.snd('chime'); CFX.burst(F, P.c, 14, 8, 150); }], 'stance'], null, { step: 34 }), { line: '...There you are.' })],
+  w: [mk('KNIFE LOWERED', '静寂', TPL.poses(P, ['slash', ['calm', F => CFX.snd('wind')], 'calm'], null, { step: 38 }), { line: 'Every path led here.' }),
+    mk('DESERT WIND', '砂風', TPL.poses(P, ['kneel', ['calm', F => { CFX.snd('wind'); CFX.burst(F, P.c2, 16, 8, 160); }], 'calm'], null, { step: 34 }), { loop: [ambient('spark', P.c2, 14, 60, 220, 2)] })],
 }));
 cosAdd('hibi', { c: '#ffb860', c2: '#f2ecdc', pt: 'petal', snd: 'cardFlick' }, P => ({
   i: [mk('FIRST PAGE', '一頁目', TPL.poses(P, ['remember', ['stance', F => CFX.snd('cardFlick')], 'stance'], null, { step: 36 }), { line: '...Is it my turn already?' }),

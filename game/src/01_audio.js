@@ -197,6 +197,12 @@ const Sound = (() => {
     // rainbow shimmer, star pops, tattoo mark tick, mark detonation, spider-lily roots + bloom
     syBuzz(v = 1) { for (let i = 0; i < 9; i++) osc('square', 118 + (i % 2) * 6, 112, 0.028, 0.035 * v, i * 0.034); osc('sawtooth', 236, 230, 0.3, 0.018 * v); noise(0.3, 0.03 * v, 'bandpass', 2400, 2200, 3); },
     syInk(v = 1) { noise(0.22, 0.24 * v, 'lowpass', 1600, 260, 1.2); osc('sine', 300, 90, 0.16, 0.12 * v); for (let i = 0; i < 3; i++) osc('sine', 700 + i * 260, 300 + i * 90, 0.05, 0.05 * v, 0.04 + i * 0.05); },
+    // ZAHIR: the Commanding Voice (layered low command + ring) and the ult hush (music drops away for ~3 s)
+    zhVoice(v = 1) { osc('sawtooth', 110, 92, 0.42, 0.1 * v); osc('sawtooth', 220, 186, 0.4, 0.05 * v, 0.005); osc('sine', 55, 48, 0.5, 0.22 * v); noise(0.3, 0.12 * v, 'bandpass', 700, 400, 2); osc('sine', 1760, 1700, 0.6, 0.03 * v, 0.08, 0.7); },
+    zhHush(v = 1) {
+      if (musG && ac) { const t = ac.currentTime, g0 = musG.gain.value || 1, G = musG.gain, d = 1 + 2.4 * v; G.cancelScheduledValues(t); G.setValueAtTime(g0, t); G.linearRampToValueAtTime(0.0001, t + 0.5); G.setValueAtTime(0.0001, t + d); G.linearRampToValueAtTime(g0, t + d + 1.2); }
+      osc('sine', 880, 870, 1.6, 0.02 * v, 0, 0.8); noise(1.6, 0.04 * v, 'highpass', 3000, 5000, 0.6, 0, 0.8);
+    },
     syChime(v = 1) { [1047, 1319, 1568, 2093].forEach((f, i) => osc('triangle', f, f, 0.35, 0.05 * v, i * 0.06, 0.7)); osc('sine', 3136, 3136, 0.5, 0.025 * v, 0.24, 0.8); },
     syMew(v = 1) { osc('sine', 820, 1320, 0.12, 0.09 * v); osc('sine', 1320, 700, 0.22, 0.08 * v, 0.12); osc('sine', 1335, 690, 0.22, 0.03 * v, 0.125); osc('triangle', 2600, 2500, 0.08, 0.02 * v, 0.02, 0.6); },
     syRainbow(v = 1) { for (let i = 0; i < 7; i++) osc('triangle', 660 * Math.pow(1.122, i), 680 * Math.pow(1.122, i), 0.14, 0.045 * v, i * 0.04, 0.7); noise(0.4, 0.05 * v, 'highpass', 6000, 9000, 1, 0, 0.6); },
@@ -284,7 +290,7 @@ const Sound = (() => {
   };
   // ultimate start: one shared riser + an element "colour" per fighter
   const ULT_FLAVOR = { kazuma: 'fire', saint: 'holy', sera: 'storm', goro: 'earth', yoru: 'void', frogs: 'water', conductor: 'steel', cardmaster: 'rune', nue: 'beast',
-    borgar: 'earth', buzzu: 'steel', reika: 'blood', yamika: 'void', lunaria: 'holy', honored: 'void', hollow: 'blood', remnant: 'blood', fragment: 'void', kanae: 'steel', tokine: 'time', aimi: 'love', hachi: 'po', kuchi: 'cut', jackpot: 'gold', haze: 'smoke', teke: 'rail', haunted: 'spring', sayo: 'ink', tsubaki: 'blood', enji: 'fire', kosei: 'steel', mobius: 'void', hibi: 'rune' };
+    borgar: 'earth', buzzu: 'steel', reika: 'blood', yamika: 'void', lunaria: 'holy', honored: 'void', hollow: 'blood', remnant: 'blood', fragment: 'void', kanae: 'steel', tokine: 'time', aimi: 'love', hachi: 'po', kuchi: 'cut', jackpot: 'gold', haze: 'smoke', teke: 'rail', haunted: 'spring', sayo: 'ink', tsubaki: 'blood', enji: 'fire', kosei: 'steel', mobius: 'void', hibi: 'rune', zahir: 'time' };
   S.ultStart = (id) => {
     riser(0.85, 90, 520, 0.12);
     osc('sine', 45, 90, 0.9, 0.35, 0, 0.3);
